@@ -8,7 +8,26 @@
 - [x] Administrator-only activity search and role filters tested, including denied access and database deletion protection.
 - [ ] Confirm real delivery, two-browser alerts, detailed record changes and Android integration. Remaining boxes below track end-to-end evidence.
 
-Working audit of screenshots covering pages 1–11. Page 1 was legible at full size. Later pages were shown at 25% zoom. Confirm exact wording, naming and exceptions against the original before submission. Open boxes include unverified evidence. Checked means source evidence exists for the stated local behavior. Device acceptance and video evidence remain open.
+The original PDF contains 181 checkbox rows across 11 pages, including repeated summaries. The local audit counts 61 with source or local test evidence, 43 partial, 65 open and 12 conditional. These are evidence categories, not an acceptance score.
+
+[Supabase setup](accounts/CLOUD.md) · [Database schema](accounts/cloud-schema.sql) · [Sync tests](tests/cloud-sync.test.js)
+
+- [x] Database isolation and activity triggers checked with two temporary identities in a rolled-back transaction.
+- [x] Simulated two-device offline save, retry, conflict, cache eviction and explicit deletion tested.
+- [ ] Verify real cloud enrollment and retrieval from another device. No existing account is automatically imported.
+- [ ] Test the rebuilt Android package, live branded email and hosted web application before recording evidence.
+
+| PDF pages | Checkbox rows | Focus |
+|---|---:|---|
+| 1–3 | 45 | System requirements and proof |
+| 4 | 24 | Video and manual |
+| 5–6 | 37 | Source, setup and deployment |
+| 7–8 | 38 | Landing page |
+| 9 | 22 | Evaluator accounts and summary |
+| 10 | 8 | Deployment and LMS attachments |
+| 11 | 7 | Final checks |
+
+Use the assigned group identifier followed by _PitayaGrade_DemoVideo.mp4, _PitayaGrade_UserManual.pdf, _PitayaGrade.apk and _PitayaGrade_FeatureEvidence.pdf. Include the group number, title, members, platform, repository, live app and landing URLs, five proof links and a private evaluator account table in the LMS.
 
 ## I.1 Real-time notifications
 
