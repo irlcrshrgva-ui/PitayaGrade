@@ -1,0 +1,67 @@
+<!doctype html><html lang="en"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>PitayaGrade • Account</title>
+<style>
+body{background:#f5faf6;color:#153d33;font:16px/1.5 system-ui;margin:5vh auto;padding:16px;max-width:680px}
+main{padding:clamp(18px,5vw,44px);border-radius:22px;background:white;box-shadow:0 8px 36px #16463612}
+b,a{color:#b2195a}h1{margin:6px 0 18px}input,button,select{display:block;font:inherit;width:100%;box-sizing:border-box;padding:12px;border:1px solid #abc7b8;border-radius:10px;margin:6px 0 14px}
+button{color:white;background:#165641;cursor:pointer}li{padding:10px 0;border-bottom:1px solid #ddeae2}output{display:block;color:#98214c}
+</style><main><b>PitayaGrade</b><h1>Account &amp; security</h1>
+{% if user %}
+<p>{{ user.email }} · {{ user.role }}</p><a href="/">Return to the app</a>
+<button id="logout">Sign out</button>
+{% if user.role=='admin' %}
+<h2>Invite a user</h2><form id="invite"><label>Email<input type="email" name="email" required></label><button>Send temporary password</button></form>
+<h2>Activity log</h2><form id="search"><label>Search actions, IDs or status<input name="q" type="search"></label>
+<label>Role<select name="role"><option value="">All roles</option><option>admin</option><option>user</option><option>operator</option></select></label>
+<button>Filter latest 100 matches</button></form><ol id="results"></ol>
+{% endif %}
+{% else %}
+<label>Action<select id="mode"><option value="login">Sign in</option><option value="register">Register</option><option value="verify">Verify email</option><option value="forgot">Forgot password</option><option value="reset">Reset password</option><option value="change" hidden>Replace temporary password</option></select></label>
+<form id="access"><label>Email<input name="email" type="email" autocomplete="email" required></label>
+<label>Email code<input name="code" autocomplete="one-time-code" required></label>
+<label><span id="pw">Password</span><input name="password" type="password" required></label>
+<button>Continue</button></form>
+{% endif %}
+<output aria-live="polite" id="message"></output></main>
+<script>
+const $=id=>document.getElementById(id), mode=$('mode');
+function display(){
+  const m=mode.value, fields=$('access').elements;
+  for(const [key,show] of Object.entries({email:m!=='change',code:['reset','verify'].includes(m),password:!['register','forgot'].includes(m)})){
+    fields[key].disabled=!show;
+    fields[key].parentElement.hidden=!show;
+  }
+  fields.password.autocomplete=m==='login'?'current-password':'new-password';
+  fields.password.value=fields.code.value='';
+  $('pw').textContent=m==='login'?'Password':'New password (12–256 characters)';
+}
+if(mode){ mode.onchange=display; display(); }
+async function send(action,form){
+  try {
+    const r=await fetch('/action/'+action,{method:'POST',headers:{'Content-Type':'application/json','X-Pitaya':'1'},body:JSON.stringify(form?Object.fromEntries(new FormData(form)):{})});
+    const data=await r.json();
+    $('message').textContent=data.message;
+    if(data.go?.startsWith('/')) return location.replace(data.go);
+    if(mode && r.ok){
+      mode.value=data.go || ({register:'verify',forgot:'reset'})[action] || action;
+      display();
+    }
+  } catch { $('message').textContent='Request failed. Check your connection and sign in again.'; }
+}
+for(const id of ['access','invite']) if($(id)) $(id).onsubmit=e=>{e.preventDefault();send(mode?.value||'invite',e.target)};
+if($('logout')) $('logout').onclick=()=>send('logout');
+if($('search')){
+  $('search').onsubmit=async e=>{
+    e.preventDefault();
+    const r=await fetch('/events?'+new URLSearchParams(new FormData(e.target)));
+    if(!r.ok) return location.reload();
+    $('results').replaceChildren(...(await r.json()).map(row=>{
+      const li=document.createElement('li');
+      li.textContent=[row.created+' UTC',row.role+' #'+row.actor,row.module,row.action,row.description,row.status].join(' · ');
+      return li;
+    }));
+  };
+  $('search').requestSubmit();
+}
+</script></html>

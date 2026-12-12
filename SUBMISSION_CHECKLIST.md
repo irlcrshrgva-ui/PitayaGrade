@@ -1,5 +1,13 @@
 # PitayaGrade submission checklist
 
+## Hosted implementation update
+
+[Setup and acceptance tests](accounts/README.md) · [Account controls](accounts/account.html) · [Server and database](accounts/server.py) · [Notification bridge](accounts/bridge.js)
+
+- [x] Hosted registration, verification, administrator invitations, mandatory first password change and single-use recovery implemented and tested with simulated delivery.
+- [x] Administrator-only activity search and role filters tested, including denied access and database deletion protection.
+- [ ] Confirm real delivery, two-browser alerts, detailed record changes and Android integration. Remaining boxes below track end-to-end evidence.
+
 Working audit of screenshots covering pages 1–11. Page 1 was legible at full size. Later pages were shown at 25% zoom. Confirm exact wording, naming and exceptions against the original before submission. Open boxes include unverified evidence. Checked means source evidence exists for the stated local behavior. Device acceptance and video evidence remain open.
 
 ## I.1 Real-time notifications
@@ -17,7 +25,7 @@ Working audit of screenshots covering pages 1–11. Page 1 was legible at full s
 
 ## I.2 Registration and email verification
 
-No registration UI was found in the inspected [app entry page](index.html) or [app controller](js/app.js). These checks remain open.
+The hosted version provides account screens at /account. Standalone clients still need integration.
 
 - [ ] Start verification on new registration.
 - [ ] Deliver a verification link or code to the registered address.
@@ -28,7 +36,7 @@ No registration UI was found in the inspected [app entry page](index.html) or [a
 
 ## I.2 continued and I.3 • Page 2
 
-[Repository documentation](README.md#documentation) identifies no active backend, authentication service or roles. The inspected [app](js/app.js) and [interface](index.html) have no account flow.
+[Repository documentation](README.md#documentation) identifies no active backend, authentication service or roles. This describes the standalone build. The separate hosted gateway adds these services.
 
 - [ ] For administrator-created users, generate temporary credentials, deliver onboarding instructions to the intended address and require a password change on first login. Confirm temporary access no longer works afterward.
 - [ ] Use branded email templates with the project identity, instructions and clear action links.
