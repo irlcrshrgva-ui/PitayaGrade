@@ -35,6 +35,9 @@ class AccountTest(unittest.TestCase):
                 return r
             self.assertEqual(a.get("/").status_code,302)
             self.assertEqual(a.get("/account").status_code,200)
+            self.assertIn(b'href="/register"',a.get("/site/").data)
+            self.assertIn(b'Create your account',a.get("/register").data)
+            self.assertEqual(a.get("/js/app.js").status_code,401)
             post(a,"register",email=email)
             code=mail.call_args.args[2]
             post(a,"login",401,email=email,password=pw)

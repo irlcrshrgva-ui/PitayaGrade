@@ -1,67 +1,141 @@
-<!doctype html><html lang="en"><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>PitayaGrade • Account</title>
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Account · PitayaGrade</title><link rel="icon" href="/assets/logo.png">
+<link rel="stylesheet" href="/site/styles.css">
 <style>
-body{background:#f5faf6;color:#153d33;font:16px/1.5 system-ui;margin:5vh auto;padding:16px;max-width:680px}
-main{padding:clamp(18px,5vw,44px);border-radius:22px;background:white;box-shadow:0 8px 36px #16463612}
-b,a{color:#b2195a}h1{margin:6px 0 18px}input,button,select{display:block;font:inherit;width:100%;box-sizing:border-box;padding:12px;border:1px solid #abc7b8;border-radius:10px;margin:6px 0 14px}
-button{color:white;background:#165641;cursor:pointer}li{padding:10px 0;border-bottom:1px solid #ddeae2}output{display:block;color:#98214c}
-</style><main><b>PitayaGrade</b><h1>Account &amp; security</h1>
+[hidden]{display:none!important}
+body{background-color:#070b14}
+header{border-bottom:1px solid var(--border)}
+nav>a:last-child,.hint,p,small{color:#aab9ce}
+main.wrap{display:grid;grid-template-columns:1fr minmax(370px,475px);align-items:center;gap:7vw;padding-block:clamp(36px,8vh,100px);min-height:calc(100svh - 80px)}
+.pitch h1{font:700 clamp(44px,5.2vw,76px)/1.04 var(--font-display);letter-spacing:-.055em;margin:20px 0}
+.pitch p{max-width:430px;line-height:1.7}
+.mark{width:94px;border-radius:26px;box-shadow:0 12px 64px #e91e6330}
+.panel{border-radius:26px;background:linear-gradient(145deg,#17223a,#0d1525 80%);border:1px solid #ffffff20;padding:clamp(22px,3.4vw,42px);box-shadow:var(--shadow);min-width:0}
+.panel h2{font:700 31px/1.15 var(--font-display);letter-spacing:-.04em;margin:12px 0;overflow-wrap:anywhere}
+.panel p,.panel label,.panel a,.panel button,.panel output{font-size:14px;line-height:1.55}
+.kicker{color:#80da99;font-size:11px;letter-spacing:.15em;font-weight:800;text-transform:uppercase}
+label{display:block;margin:16px 0 6px;font-weight:600}
+input,select{display:block;font:inherit;color:inherit;width:100%;background:#080f1e;border:1px solid #344159;border-radius:11px;padding:14px;margin-top:6px}
+input:focus,select:focus{outline:2px solid #ff6699;outline-offset:2px}
+button{cursor:pointer;font-family:inherit}button:disabled{opacity:.6;cursor:wait}
+.full{width:100%;margin-top:18px}.row{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.link,.panel a:not(.button){background:none;border:0;color:#ff85b0;padding:0;font-weight:650}
+.center{text-align:center;margin:22px 0 0}
+output:not(:empty),#preview{display:block;margin:14px 0;padding:12px;border-radius:10px;background:#22304a;overflow-wrap:anywhere}
+#preview{background:#10332e;color:#aff1cc;font-size:14px}
+#preview strong{display:block;font:700 20px monospace;margin-top:5px;letter-spacing:.05em}
+#message{color:#ffc6d8}
+main.wrap.member{display:block;max-width:820px;min-height:0}.member .panel{margin-bottom:20px}
+#results{list-style:none;margin:16px 0 0;padding:0;max-height:440px;overflow:auto}
+#results li{padding:14px 0;border-top:1px solid var(--border);font-size:14px;overflow-wrap:anywhere}
+#results small{display:block;margin-top:6px}
+@media(max-width:800px){.pitch{display:none}main.wrap{display:block;max-width:490px;padding-block:26px}.nav{gap:10px}.nav>a:last-child{font-size:13px}.brand img{width:36px;height:36px}}
+</style></head><body>
+<header><nav class="nav wrap"><a class="brand" href="/site/"><img src="/assets/logo.png" alt=""><span>PitayaGrade</span></a><a href="/site/">← Back to website</a></nav></header>
+<main class="wrap {% if user %}member{% endif %}">
 {% if user %}
-<p>{{ user.email }} · {{ user.role }}</p><a href="/">Return to the app</a>
-<button id="logout">Sign out</button>
+<section class="panel"><div class="row"><span class="kicker">{{ user.role }} account</span><button class="link" id="logout">Sign out</button></div>
+<h2>{{ user.email }}</h2><a class="button primary" href="/">Open dashboard →</a></section>
 {% if user.role=='admin' %}
-<h2>Invite a user</h2><form id="invite"><label>Email<input type="email" name="email" required></label><button>Send temporary password</button></form>
-<h2>Activity log</h2><form id="search"><label>Search actions, IDs or status<input name="q" type="search"></label>
-<label>Role<select name="role"><option value="">All roles</option><option>admin</option><option>user</option><option>operator</option></select></label>
-<button>Filter latest 100 matches</button></form><ol id="results"></ol>
+<section class="panel"><h2>Invite a user</h2><p>They’ll need to replace their temporary password within 15 minutes.</p>
+<form id="invite"><label>Email address<input type="email" name="email" required></label><button class="button primary full">Send invitation</button></form>
 {% endif %}
 {% else %}
-<label>Action<select id="mode"><option value="login">Sign in</option><option value="register">Register</option><option value="verify">Verify email</option><option value="forgot">Forgot password</option><option value="reset">Reset password</option><option value="change" hidden>Replace temporary password</option></select></label>
-<form id="access"><label>Email<input name="email" type="email" autocomplete="email" required></label>
-<label>Email code<input name="code" autocomplete="one-time-code" required></label>
-<label><span id="pw">Password</span><input name="password" type="password" required></label>
-<button>Continue</button></form>
+<div class="pitch"><img class="mark" src="/assets/logo.png" alt=""><h1>Grade smarter.<br><span class="gradient-text">Grow with clarity.</span></h1><p>Scan dragon fruit, review quality indicators and keep a record of your harvest on this device.</p></div>
+<section class="panel"><div class="kicker" id="step"></div><h2 id="heading"></h2><p id="help"></p>
+<form id="access">
+<label>Email address<input type="email" name="email" placeholder="you@example.com" autocomplete="email" required></label>
+<label>Verification code<input name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{8}" placeholder="8 digits" required></label>
+<label><span id="pw">Password</span><input type="password" name="password" maxlength="256" required></label>
+<label>Confirm password<input type="password" name="confirm" autocomplete="new-password" required></label>
+<div class="row"><button type="button" class="link" id="show">Show password</button><button type="button" class="link" id="forgot">Forgot password?</button></div>
+<button class="button primary full" id="submitBtn">Continue</button>
+</form><p class="center" id="alternate"></p>
 {% endif %}
-<output aria-live="polite" id="message"></output></main>
+{% if not user or user.role=='admin' %}
+<output id="message" aria-live="polite"></output>
+<div id="preview" hidden></div>
+{% if sandbox %}<p>Local test mode · Use test details only. Codes appear here instead of going to email.</p>{% endif %}
+</section>{% endif %}
+{% if user and user.role=='admin' %}
+<section class="panel"><h2>Activity log</h2><form id="search"><label>Search activity<input type="search" name="q" placeholder="Action, account ID or status"></label><label>Role<select name="role"><option value="">All roles</option><option>admin</option><option>user</option><option>operator</option></select></label><button class="button secondary full">Filter activity</button></form><ol id="results"></ol></section>
+{% endif %}
+</main>
 <script>
-const $=id=>document.getElementById(id), mode=$('mode');
-function display(){
-  const m=mode.value, fields=$('access').elements;
-  for(const [key,show] of Object.entries({email:m!=='change',code:['reset','verify'].includes(m),password:!['register','forgot'].includes(m)})){
-    fields[key].disabled=!show;
-    fields[key].parentElement.hidden=!show;
-  }
-  fields.password.autocomplete=m==='login'?'current-password':'new-password';
-  fields.password.value=fields.code.value='';
-  $('pw').textContent=m==='login'?'Password':'New password (12–256 characters)';
+const el=id=>document.getElementById(id), form=el('access');
+const steps={
+ login:['Welcome back','Sign in to your PitayaGrade account.','Sign in'],
+ register:['Create your account','Start with your email. You’ll verify it and choose a password in the next step.','Send verification code'],
+ verify:['Verify your email','Enter the code within 15 minutes. Choose a password with at least 12 characters.','Create account'],
+ forgot:['Forgot your password?','Enter the address you used when you signed up.','Send reset code'],
+ reset:['Reset your password','Use the code within 15 minutes and enter a new password of at least 12 characters.','Save new password'],
+ change:['Replace temporary password','Choose a new password of at least 12 characters to unlock your account.','Save password']
+};
+let mode;
+function display(next){
+ mode=next;
+ const f=form.elements, login=mode==='login', signup=mode==='register', code=['verify','reset'].includes(mode), pass=!['register','forgot'].includes(mode);
+ [el('heading').textContent,el('help').textContent,el('submitBtn').textContent]=steps[mode];
+ el('step').textContent=signup?'Step 1 of 2':mode==='verify'?'Step 2 of 2':'PitayaGrade account';
+ for(const [name,visible] of Object.entries({email:mode!=='change',password:pass,confirm:pass&&!login,code})){
+   f[name].disabled=!visible; f[name].parentElement.hidden=!visible;
+ }
+ f.email.readOnly=code;
+ f.password.type=f.confirm.type='password'; f.password.value=f.confirm.value=f.code.value='';
+ f.password.minLength=login?1:12; f.password.autocomplete=login?'current-password':'new-password';
+ el('pw').textContent=login?'Password':'New password';
+ el('show').hidden=!pass; el('show').textContent='Show password';el('forgot').hidden=!login;
+ el('alternate').innerHTML=login?'New here? <a href="/register">Create account</a>':'<a href="/account">Back to sign in</a>';
+ if(code) el('alternate').innerHTML+=' · <button class="link" id="retry">Change email or resend</button>';
+ if(code) el('retry').onclick=()=>display(mode==='verify'?'register':'forgot');
+ el('message').textContent='';el('preview').hidden=true;
 }
-if(mode){ mode.onchange=display; display(); }
-async function send(action,form){
-  try {
-    const r=await fetch('/action/'+action,{method:'POST',headers:{'Content-Type':'application/json','X-Pitaya':'1'},body:JSON.stringify(form?Object.fromEntries(new FormData(form)):{})});
-    const data=await r.json();
-    $('message').textContent=data.message;
-    if(data.go?.startsWith('/')) return location.replace(data.go);
-    if(mode && r.ok){
-      mode.value=data.go || ({register:'verify',forgot:'reset'})[action] || action;
-      display();
-    }
-  } catch { $('message').textContent='Request failed. Check your connection and sign in again.'; }
+if(form){
+ display({{ mode|tojson }});
+ el('forgot').onclick=()=>display('forgot');
+ el('show').onclick=()=>{
+   const f=form.elements, reveal=f.password.type==='password';
+   f.password.type=f.confirm.type=reveal?'text':'password';
+   el('show').textContent=reveal?'Hide password':'Show password';
+ };
 }
-for(const id of ['access','invite']) if($(id)) $(id).onsubmit=e=>{e.preventDefault();send(mode?.value||'invite',e.target)};
-if($('logout')) $('logout').onclick=()=>send('logout');
-if($('search')){
-  $('search').onsubmit=async e=>{
-    e.preventDefault();
-    const r=await fetch('/events?'+new URLSearchParams(new FormData(e.target)));
-    if(!r.ok) return location.reload();
-    $('results').replaceChildren(...(await r.json()).map(row=>{
-      const li=document.createElement('li');
-      li.textContent=[row.created+' UTC',row.role+' #'+row.actor,row.module,row.action,row.description,row.status].join(' · ');
-      return li;
-    }));
-  };
-  $('search').requestSubmit();
+async function send(action,target){
+ const button=target?.querySelector('button:not([type="button"])')||el('logout');
+ const data=target?Object.fromEntries(new FormData(target)):{};
+ if('confirm' in data && data.password!==data.confirm){el('message').textContent='Passwords do not match.';return}
+ delete data.confirm;
+ button.disabled=true;
+ try{
+   const r=await fetch('/action/'+action,{method:'POST',headers:{'Content-Type':'application/json','X-Pitaya':'1'},body:JSON.stringify(data)});
+   const result=await r.json();
+   if(result.go?.startsWith('/'))return location.replace(result.go);
+   if(form&&r.ok)display(result.go||({register:'verify',forgot:'reset'})[action]||action);
+   el('message').textContent=result.message;
+   if(result.preview){
+     const box=el('preview'), token=document.createElement('strong');
+     box.textContent='Test inbox · '+data.email;token.textContent=result.preview;box.append(token);box.hidden=false;
+     el('message').textContent='';if(form)form.elements.code.focus();
+   }
+ }catch{if(el('message'))el('message').textContent='Unable to connect. Please try again.';else location.reload()}
+ finally{button.disabled=false}
 }
-</script></html>
+if(form)form.onsubmit=e=>{e.preventDefault();send(mode,form)};
+if(el('invite'))el('invite').onsubmit=e=>{e.preventDefault();send('invite',e.target)};
+if(el('logout'))el('logout').onclick=()=>send('logout');
+if(el('search')){
+ el('search').onsubmit=async e=>{
+   e.preventDefault();const r=await fetch('/events?'+new URLSearchParams(new FormData(e.target)));
+   if(!r.ok)return location.reload();
+   const rows=await r.json();
+   el('results').replaceChildren(...rows.map(row=>{
+     const li=document.createElement('li'),meta=document.createElement('small');
+     li.textContent=row.description;meta.textContent=[row.created+' UTC',row.role+' #'+row.actor,row.module,row.action,row.status].join(' · ');
+     li.append(meta);return li;
+   }));
+   if(!rows.length)el('results').textContent='No matching events.';
+ };
+ el('search').requestSubmit();
+}
+</script></body></html>

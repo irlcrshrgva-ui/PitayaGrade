@@ -88,9 +88,31 @@ def private(response):
     response.headers["X-Content-Type-Options"]="nosniff"
     return response
 
+@app.get("/site/")
+@app.get("/site/<name>")
+def website(name="index.html"):
+    if name in ("styles.css","site.js"):
+        return send_from_directory(WEB/"site",name)
+    if name not in ("index.html","about.html","testing.html","contact.html"):
+        abort(404)
+    page=(WEB/"site"/name).read_text(encoding="utf8")
+    label,link=("Open dashboard","/") if g.user else ("Create account","/register")
+    secondary,url=("My account","/account") if g.user else ("Sign in","/account")
+    page=re.sub(r'<a class="button primary" data-apk-link[^>]*>Download Android APK.*?</a>',
+                f'<a class="button primary" href="{link}">{label} →</a>',page)
+    page=re.sub(r'href="\.\./(?:reset\.html)?"[^>]*>Open (?:latest )?web app',f'href="{url}">{secondary}',page,flags=re.I)
+    return page.replace('href="../reset.html"',f'href="{url}"').replace(
+        'href="#download">Download APK',f'href="{link}">{label}')
+
+@app.get("/assets/logo.png")
+@app.get("/downloads/release.json")
+def branding():
+    return send_from_directory(WEB,request.path[1:])
+
+@app.get("/register")
 @app.get("/account")
 def account():
-    return render_template("account.html", user=g.user)
+    return render_template("account.html", user=g.user, mode="register" if request.path=="/register" else "login", sandbox=app.config.get("LOCAL_MAIL",False))
 
 @app.get("/events")
 def events():
@@ -122,7 +144,7 @@ def action(action):
     pw, code = data.get("password",""), data.get("code","").strip()
     now = int(time.time())
     def reply(message, status=200, go=None):
-        return jsonify(message=message,go=go),status
+        return jsonify(message=message,go=go,preview=getattr(g,"preview",None)),status
     invalid = "Invalid or expired credentials."
     with db() as c:
         c.execute("BEGIN IMMEDIATE")
@@ -131,7 +153,7 @@ def action(action):
                 event(g.user,"logout","Signed out")
                 c.execute("UPDATE users SET version=version+1 WHERE id=?",(g.user["id"],))
             session.clear()
-            return reply("Signed out",go="/account")
+            return reply("Signed out",go="/site/")
         if action=="activity":
             if not g.user or data.get("user",str(g.user["id"]))!=str(g.user["id"]): abort(401)
             kind=data.get("kind")
@@ -156,7 +178,7 @@ def action(action):
             if action=="invite" and u and (u["verified"] or not u["temporary"] or u["expires"]>now):
                 return reply("Account already exists.",409)
             purpose={"register":"verify","forgot":"reset","invite":"temporary"}[action]
-            token=secrets.token_urlsafe(18)
+            token=secrets.token_urlsafe(18) if purpose=="temporary" else str(secrets.randbelow(90000000)+10000000)
             temp=purpose=="temporary"
             try:
                 deliver(email,purpose,token)
@@ -203,13 +225,14 @@ def action(action):
 @app.get("/<path:path>")
 def application(path="index.html"):
     if not g.user:
-        return redirect("/account") if path=="index.html" else abort(401)
+        return redirect("/site/") if path=="index.html" else abort(401)
     if path=="service-worker.js" or ".." in path or "\\" in path:
         abort(404)
     if path=="index.html":
         page=(WEB/path).read_text(encoding="utf-8")
         return page.replace("<body>",'<body><script src="/bridge.js"></script>').replace(
-            ">Settings</h1>",'>Settings</h1><a href="/account">Account &amp; security</a>')
+            ">Settings</h1>",'>Settings</h1><a href="/account">Account &amp; security</a>').replace(
+            '<button class="header-btn" id="notificationsBtn"', '<a class="header-btn" href="/account" aria-label="My account" style="display:grid;place-items:center;text-decoration:none"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="7" r="4"/><path d="M4 22v-3a8 7 0 0 1 16 0v3"/></svg></a><button class="header-btn" id="notificationsBtn"')
     if path=="bridge.js":
         return app.response_class("const pitayaUser="+str(g.user["id"])+";\n"+
             Path(__file__).with_name("bridge.js").read_text(encoding="utf-8"),mimetype="text/javascript")
