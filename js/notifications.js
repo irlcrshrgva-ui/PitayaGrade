@@ -19,6 +19,13 @@ const NotificationManager = {
       const message = 'Clear all saved notifications?';
       if (typeof LanguageManager !== 'undefined' ? LanguageManager.confirm(message) : confirm(message)) this.clearAll();
     });
+    document.getElementById('notifList')?.addEventListener('click', event => {
+      const button = event.target.closest('button[data-notif-read]');
+      if (!button) return;
+      const id = Number(button.dataset.notifRead);
+      this.setRead(id, button.dataset.nextRead === 'true');
+      document.querySelector('#notifList button[data-notif-read="' + id + '"]')?.focus();
+    });
     window.addEventListener('storage', event => {
       if (event.key === 'pg_notifications' || event.key === null) this.load();
     });
@@ -93,6 +100,12 @@ const NotificationManager = {
     return this._commit([]);
   },
 
+  setRead(id, read) {
+    this.load();
+    if (typeof read !== 'boolean' || !this.notifications.some(n => n.id === id)) return false;
+    return this._commit(this.notifications.map(n => n.id === id ? { ...n, read } : n));
+  },
+
   markAllRead() {
     this.load();
     return this._commit(this.notifications.map(n => ({ ...n, read: true })));
@@ -139,6 +152,7 @@ const NotificationManager = {
             <div class="notif-title">${n.read ? '' : '<span aria-hidden="true">● </span>'}<span>${this._escape(n.title)}</span></div>
             <div class="notif-body">${this._escape(n.body)}</div>
             <div class="notif-time">${timeAgo}</div>
+            <button type="button" data-notif-read="${n.id}" data-next-read="${!n.read}">${n.read ? 'Mark as unread' : 'Mark as read'}</button>
           </div>
         </div>
       `;
