@@ -46,9 +46,9 @@
       downloadUrl.searchParams.set('v', release.sha256);
       document.querySelectorAll('[data-apk-link]').forEach(link => { link.href = downloadUrl.href; });
       setText('[data-build-version]', `Version ${release.version}`);
-      setText('[data-apk-size]', `${(release.bytes / 1024 / 1024).toFixed(1)} MB`);
+      setText('[data-apk-size]', `${(release.bytes / 1024 / 1024).toFixed(1)} MiB`);
       setText('[data-build-date]', `Built ${new Date(release.builtAt).toLocaleDateString()}`);
-      setText('[data-build-commit]', release.commit ? `Source ${release.commit.slice(0, 7)}` : 'Local build');
+      setText('[data-build-commit]', release.commit ? `Source ${release.commit.slice(0, 7)}` : 'Release build');
       setText('[data-build-sha]', release.sha256);
       setText('[data-release-status]', release.signedRelease
         ? 'Signed release build. Verify the checksum after downloading.'
