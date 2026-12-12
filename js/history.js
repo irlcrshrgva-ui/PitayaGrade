@@ -394,13 +394,14 @@ const HistoryManager = {
   },
 
   async deleteScan(id) {
-    const message = 'Delete this scan record?';
+    const message = 'Delete this scan record, including the synced copy if connected?';
     if (!(typeof LanguageManager !== 'undefined' ? LanguageManager.confirm(message) : confirm(message))) return;
     
     try {
     let scans = ScanStore.getScans(true);
     scans = scans.filter(s => String(s.id) !== String(id));
     await ScanStore.saveScans(scans);
+    if (typeof CloudSync !== 'undefined') CloudSync.deleted(id);
     } catch (error) {
       ToastManager.show('Unable to delete record. ' + error.message, 'error');
       return;

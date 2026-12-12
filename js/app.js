@@ -380,7 +380,7 @@ const WebAppInstall = {
 
 // Initialize on DOM ready
 document.addEventListener('DOMContentLoaded', () => {
-  PitayaApp.init();
+  window.pitayaReady = PitayaApp.init();
   WebAppInstall.init();
   const isLocalPreview = ['localhost', '127.0.0.1'].includes(window.location.hostname);
   if ('serviceWorker' in navigator && location.protocol === 'https:' && !isLocalPreview) {
