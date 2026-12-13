@@ -3,20 +3,25 @@
 <title>Cloud account | PitayaGrade</title><link rel="stylesheet" href="styles.css">
 <style>main{max-width:580px;margin:5vh auto;padding:0 16px}label,input{display:block;width:100%}label{margin:20px 0}input{margin-top:8px;padding:14px;border:1px solid #546481;background:#0c1423;color:inherit;border-radius:12px;font:inherit}button{cursor:pointer}output{display:block;margin-top:16px;color:#ffc4dd}li{padding:10px 0;border-bottom:1px solid var(--border)}.card h1{font-size:2rem}a{color:#ff90ba}[hidden]{display:none!important}</style></head>
 <body><main><nav class="nav"><a class="brand" href="index.html"><img src="../assets/logo.png" alt="">PitayaGrade</a><a href="index.html">Back to website</a></nav>
-<section class="card"><div class="eyebrow">Website + Android pilot</div>
+<section class="card"><div class="eyebrow">Website + Android capstone edition</div>
 <h1 id="heading">Sign in</h1>
-<form id="credentials"><p>Use the same verified email in the Android pilot under Settings → Cloud sync.</p>
+<form id="credentials"><p>Use the same verified email in the Android capstone edition under Settings → Cloud sync.</p>
 <label id="emailLabel">Email address<input type="email" autocomplete="email" id="email" required></label>
 <label>Password<input type="password" id="password" autocomplete="current-password" minlength="12" required></label>
 <label id="second">Confirm password<input type="password" id="confirm" autocomplete="new-password"></label>
 <div class="actions"><button class="button primary" id="submit">Sign in</button><a href="#register" id="alt">Create account</a></div>
 <button type="button" class="button secondary" id="forgot">Forgot password?</button>
-<p id="notice">Pilot access depends on email delivery. If your address is rejected, contact the project team.</p></form>
+<p id="notice">Account access depends on email delivery. If your address is rejected, contact the project team.</p></form>
 <section id="records" hidden><p>Recent cloud scans · latest 50</p><ul id="history"></ul><div class="actions"><button id="refresh" class="button primary">Refresh</button><button id="leave" class="button secondary">Sign out</button></div></section>
 <p><a href="../app/index.html" class="button primary" id="openApp">Open scanner</a></p>
 <output id="feedback" aria-live="polite"></output>
 <section id="audit" hidden><h2>Administrator activity</h2>
-<p>Recent cloud scans and verified accounts. Roles reflect current access.</p>
+<details><summary style="cursor:pointer;color:#ff90ba;font-weight:700">Invite a grower</summary>
+<form id="inviteForm"><p>The recipient gets a one-time invitation link and sets a password before syncing. The email provider may restrict delivery.</p>
+<label>Grower email<input id="inviteEmail" type="email" maxlength="254" autocomplete="off" required></label>
+<button id="sendInvite" class="button primary">Send invitation</button>
+<output id="inviteNote" aria-live="polite"></output></form></details>
+<p>Cloud record changes and account events. Roles reflect current access.</p>
 <label>Filter activity<input id="filter" type="search" placeholder="Record ID, action, module or role" maxlength="100"></label>
 <output id="auditNotice" aria-live="polite"></output>
 <button id="ack" class="button secondary">Mark viewed</button><ul id="auditRows"></ul></section>
@@ -25,11 +30,29 @@
 const $=id=>document.getElementById(id);
 const url='https://eoyavrafpumtefbzcnlm.supabase.co',apikey='sb_publishable_kane19b8UoMmsIzUjxSkOA_9T1wfwoV';
 const callback=new URLSearchParams(location.hash.slice(1));
-let recovery=callback.get('type')==='recovery'?callback.get('access_token'):'';
+const invited=callback.get('type')==='invite';
+let recovery=invited||callback.get('type')==='recovery'?callback.get('access_token'):'';
 if(callback.has('access_token')||callback.has('error'))history.replaceState(null,'',location.pathname);
 let token='',timer,owner='',busy=false;
 const redirect=encodeURIComponent(location.origin+location.pathname);
 const sessionKey='pg-web-session';
+if(callback.get('error'))$('feedback').textContent='This email link failed or expired. Request another link.';
+$('inviteForm').onsubmit=async e=>{
+ e.preventDefault();
+ const active=token;
+ if(!active||$('audit').hidden||$('sendInvite').disabled)return;
+ const email=$('inviteEmail').value.trim();
+ if(!confirm('Send a PitayaGrade invitation to '+email+'?'))return;
+ $('sendInvite').disabled=true;
+ try{
+  const response=await fetch(url+'/functions/v1/pitaya-invite',{method:'POST',headers:{apikey,Authorization:'Bearer '+active,'Content-Type':'application/json'},body:JSON.stringify({email})});
+  const result=await response.json();
+  if(active!==token)return;
+  $('inviteNote').textContent=result.message||'Unable to send invitation.';
+  if(response.ok){$('inviteForm').reset();review()}
+ }catch{if(active===token)$('inviteNote').textContent='Check your connection and retry.'}
+ finally{$('sendInvite').disabled=false}
+};
 let auditRequest=0;
 async function review(){
  const current=token,seq=++auditRequest;
@@ -53,7 +76,14 @@ async function review(){
     heading.textContent=(seen.has(row.event_id)?'':'New · ')+row.module+' · '+row.action;
     const details=document.createElement('p');
     details.textContent=[row.description,row.status,row.role,row.actor,new Date(row.occurred).toLocaleString()].join(' · ');
-    li.append(heading,details);return li;
+    const toggle=document.createElement('button');
+    toggle.className='button secondary';
+    toggle.textContent=seen.has(row.event_id)?'Mark unread':'Mark read';
+    toggle.onclick=()=>{
+     if(seen.has(row.event_id))seen.delete(row.event_id);else seen.add(row.event_id);
+     localStorage.setItem(key,JSON.stringify([...seen].slice(-500)));draw();
+    };
+    li.append(heading,details,toggle);return li;
    }));
   }
   $('ack').onclick=()=>{for(const row of rows)seen.add(row.event_id);localStorage.setItem(key,JSON.stringify([...seen].slice(-500)));draw()};
@@ -73,7 +103,9 @@ $('forgot').onclick=async()=>{
 };
 function render(){
  const signup=location.hash==='#register';
- $('heading').textContent=recovery?'Set new password':token?'Your scans':signup?'Create account':'Sign in';
+ $('heading').textContent=recovery?(invited?'Set up your password':'Set new password'):token?'Your scans':signup?'Create account':'Sign in';
+ $('openApp').hidden=!!recovery;
+ if(recovery)$('notice').textContent='Choose at least 12 characters. You will sign in with your new password.';
  $('submit').textContent=$('heading').textContent;
  $('emailLabel').hidden=!!recovery;$('email').required=!recovery;
  $('alt').hidden=!!recovery;$('forgot').hidden=signup||!!recovery;
@@ -94,7 +126,7 @@ async function refresh(){
  if(!r.ok)throw Error(r.status===401?'Sign in again to refresh your session.':'Unable to load scans.');
  const rows=await r.json();if(token!==start)return;
  $('history').replaceChildren(...rows.map(row=>{const li=document.createElement('li');li.textContent=[row.grade||'Scan',row.record_id,new Date(row.changed_at).toLocaleString()].join(' · ');return li;}));
- $('feedback').textContent=rows.length?'Updated '+new Date().toLocaleTimeString():'No synced scans yet. Connect your Android pilot and choose Sync now.';
+ $('feedback').textContent=rows.length?'Updated '+new Date().toLocaleTimeString():'No synced scans yet. Connect your Android capstone edition and choose Sync now.';
  const feed=await fetch(url+'/rest/v1/pitaya_activity?select=id,kind,record_id,action,created_at&order=id.desc&limit=30',{headers:{apikey,Authorization:'Bearer '+start},cache:'no-store'});
  if(!feed.ok)throw Error('Could not load activity.');
  const items=await feed.json();if(start!==token)return;
@@ -116,7 +148,7 @@ $('credentials').onsubmit=async e=>{
  const saved=await auth('user',{password},'PUT',recovery);
  if(!saved.ok)throw Error('Could not change password. Try a new recovery link and a different password.');
  await auth('logout?scope=local',{},'POST',recovery).catch(()=>{});
- recovery='';$('credentials').reset();$('feedback').textContent='Password changed. Sign in.';render();return;
+ recovery='';$('credentials').reset();$('notice').textContent='Use the email address that received the link.';$('feedback').textContent='Password changed. Sign in.';render();return;
  }
  const r=await auth(signup?'signup?redirect_to='+redirect:'token?grant_type=password',{email:$('email').value.trim(),password});
  const v=await r.json();if(!r.ok)throw Error(v.msg||v.error_description||'Sign-in failed.');
@@ -131,7 +163,13 @@ $('refresh').onclick=refresh;
 $('leave').onclick=()=>{const old=token;token='';clearInterval(timer);$('history').replaceChildren();$('feedback').textContent='Signed out on this page.';location.hash='login';render();fetch(url+'/auth/v1/logout?scope=local',{method:'POST',headers:{apikey,Authorization:'Bearer '+old}}).catch(()=>{});};
 $('leave').addEventListener('click',()=>{$('events').replaceChildren();$('mark').onclick=null;owner='';$('credentials').reset()});
 $('leave').addEventListener('click',()=>{sessionStorage.removeItem(sessionKey);$('auditRows').replaceChildren();$('audit').hidden=true;$('filter').value='';$('ack').onclick=null});
-window.onhashchange=render;render();
+$('leave').addEventListener('click',()=>{$('inviteForm').reset();$('inviteNote').textContent=''});
+window.onhashchange=()=>{
+ const fragment=new URLSearchParams(location.hash.slice(1));
+ if(fragment.has('access_token')||fragment.has('error'))location.reload();
+ else render();
+};
+render();
 const savedSession=JSON.parse(sessionStorage.getItem(sessionKey)||'null');
 if(savedSession&&!recovery&&!location.hash.includes('register')&&savedSession.expires_at>Date.now()/1000){
  owner=savedSession.id;token=savedSession.access_token;render();refresh();timer=setInterval(refresh,10000);
