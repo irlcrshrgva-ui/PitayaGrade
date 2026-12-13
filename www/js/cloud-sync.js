@@ -150,6 +150,10 @@ const CloudSync = (() => {
         const result=await api(signup?'/auth/v1/signup':'/auth/v1/token?grant_type=password','POST',{email,password},false);
         el('password').value='';
         if(!result.access_token){status('Check the verification email, confirm, then return here and connect.');return;}
+        if(typeof pitayaUser!=='undefined'){
+          const link=await fetch('/cloud-login',{method:'POST',headers:{Authorization:'Bearer '+result.access_token,'X-Pitaya':'1','Content-Type':'application/json'},body:'{}'});
+          if(!link.ok||String((await link.json()).uid)!==String(pitayaUser))throw Error('Cloud account could not be linked. Check your signed-in identity.');
+        }
         accept(result);render();sync();
       }catch(err){status(err.message);}
     };

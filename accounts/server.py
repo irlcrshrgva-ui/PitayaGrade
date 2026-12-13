@@ -1,5 +1,6 @@
 """PitayaGrade hosted account gateway. Run behind HTTPS on a dedicated origin."""
 import hashlib, hmac, os, re, secrets, smtplib, sqlite3, ssl, time
+import json, urllib.request, urllib.error
 from email.message import EmailMessage
 from pathlib import Path
 from flask import Flask, abort, g, jsonify, redirect, render_template, request, send_from_directory, session
@@ -35,6 +36,8 @@ def init():
       description TEXT, status TEXT, created TEXT DEFAULT CURRENT_TIMESTAMP);
     CREATE TRIGGER IF NOT EXISTS immutable BEFORE UPDATE ON events BEGIN SELECT RAISE(ABORT,'immutable'); END;
     CREATE TRIGGER IF NOT EXISTS retained BEFORE DELETE ON events BEGIN SELECT RAISE(ABORT,'immutable'); END;
+    CREATE TABLE IF NOT EXISTS received(actor INTEGER, token TEXT, PRIMARY KEY(actor,token));
+    CREATE TABLE IF NOT EXISTS cloud_links(subject TEXT PRIMARY KEY, actor INTEGER UNIQUE NOT NULL REFERENCES users(id));
     CREATE TABLE IF NOT EXISTS attempts(bucket TEXT, at INTEGER);
     CREATE INDEX IF NOT EXISTS attempts_at ON attempts(at);
     """)
@@ -130,10 +133,58 @@ def updates():
     if not g.user or request.args.get("user",g.user["id"],type=int)!=g.user["id"]:
         abort(401)
     after = request.args.get("after",0,type=int)
-    rows = db().execute("""SELECT id,description FROM events WHERE id>? AND
+    if after < 0:
+        return jsonify([dict(db().execute("SELECT coalesce(max(id),0) as id FROM events").fetchone())])
+    rows = db().execute("""SELECT id,module,description FROM events WHERE id>? AND
         (actor=? OR (?='admin' AND action IN ('register','verify','invite'))) ORDER BY id LIMIT 50""",
         (after,g.user["id"],g.user["role"]))
     return jsonify([dict(r) for r in rows])
+
+CLOUD = "https://eoyavrafpumtefbzcnlm.supabase.co"
+PUBLISHABLE = "sb_publishable_kane19b8UoMmsIzUjxSkOA_9T1wfwoV"
+
+def cloud_identity(token):
+    req = urllib.request.Request(CLOUD + "/auth/v1/user",
+        headers={"apikey":PUBLISHABLE, "Authorization":"Bearer " + token})
+    try:
+        with urllib.request.urlopen(req,timeout=8) as response:
+            return json.load(response)
+    except urllib.error.HTTPError:
+        abort(401)
+    except (OSError,ValueError):
+        abort(503)
+
+@app.post("/cloud-login")
+def cloud_login():
+    token=request.headers.get("Authorization","")
+    if not re.fullmatch(r"Bearer [A-Za-z0-9_.-]{40,7000}",token):
+        abort(401)
+    identity=cloud_identity(token[7:])
+    email=identity.get("email","").strip().lower()
+    subject=identity.get("id")
+    if not email or not subject or not identity.get("email_confirmed_at"):
+        abort(403)
+    with db() as c:
+        c.execute("BEGIN IMMEDIATE")
+        u=c.execute("SELECT * FROM users WHERE email=?",(email,)).fetchone()
+        linked=c.execute("SELECT actor FROM cloud_links WHERE subject=?",(subject,)).fetchone()
+        if linked:
+            if not u or u["id"]!=linked["actor"] or u["temporary"] or u["role"]!="user":
+                abort(409)
+        elif u:
+            if not g.user or g.user["id"]!=u["id"] or u["role"]!="user" or u["temporary"] or c.execute("SELECT 1 FROM cloud_links WHERE actor=?",(u["id"],)).fetchone():
+                return jsonify(message="Sign in with your existing account and connect Cloud sync in Settings."),409
+            c.execute("INSERT INTO cloud_links VALUES(?,?)",(subject,u["id"]))
+        else:
+            uid=c.execute("INSERT INTO users(email,verified) VALUES(?,1)",(email,)).lastrowid
+            c.execute("INSERT INTO cloud_links VALUES(?,?)",(subject,uid))
+            u=c.execute("SELECT * FROM users WHERE id=?",(uid,)).fetchone()
+            event(u,"register","Verified cloud account registered")
+        session.clear()
+        session.update(uid=u["id"],version=u["version"],cloud=True)
+        session.permanent=True
+        event(u,"login","Cloud sign-in")
+        return jsonify(uid=u["id"])
 
 @app.post("/action/<action>")
 def action(action):
@@ -158,7 +209,17 @@ def action(action):
             if not g.user or data.get("user",str(g.user["id"]))!=str(g.user["id"]): abort(401)
             kind=data.get("kind")
             if kind not in ("scans","rejections"): abort(400)
-            event(g.user,kind,"Device reported a change to "+kind,module="Scanner")
+            operation=data.get("operation")
+            if operation:
+                token=data.get("eventId","")
+                record=data.get("id","")
+                if operation not in ("created","updated","deleted") or not re.fullmatch(r"[a-zA-Z0-9_-]{1,120}",record) or not re.fullmatch(r"[a-f0-9-]{36}",token):
+                    abort(400)
+                inserted=c.execute("INSERT OR IGNORE INTO received VALUES(?,?)",(g.user["id"],token))
+                if inserted.rowcount:
+                    event(g.user,kind+"."+operation,f"Device reported {kind[:-1]} #{record} {operation}",module="Scanner")
+            else:
+                event(g.user,kind,"Device reported a change to "+kind,module="Scanner")
             return reply("Recorded")
         if action=="change":
             email=session.get("pending","")
@@ -173,7 +234,7 @@ def action(action):
         u=c.execute("SELECT * FROM users WHERE email=?",(email,)).fetchone()
         if action in ("register","forgot","invite"):
             generic="If eligible, check your inbox. Credentials expire in 15 minutes."
-            if action=="forgot" and (not u or not u["verified"]): return reply(generic)
+            if action=="forgot" and (not u or not u["verified"] or not u["password"]): return reply(generic)
             if action=="register" and u and (u["verified"] or u["temporary"]): return reply(generic)
             if action=="invite" and u and (u["verified"] or not u["temporary"] or u["expires"]>now):
                 return reply("Account already exists.",409)

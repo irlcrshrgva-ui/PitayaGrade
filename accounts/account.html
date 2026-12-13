@@ -45,6 +45,7 @@ main.wrap.member{display:block;max-width:820px;min-height:0}.member .panel{margi
 {% else %}
 <div class="pitch"><img class="mark" src="/assets/logo.png" alt=""><h1>Grade smarter.<br><span class="gradient-text">Grow with clarity.</span></h1><p>Scan dragon fruit, review quality indicators and keep a record of your harvest on this device.</p></div>
 <section class="panel"><div class="kicker" id="step"></div><h2 id="heading"></h2><p id="help"></p>
+<button class="button secondary full" type="button" id="cloudChoice">Use website and Android account</button>
 <form id="access">
 <label>Email address<input type="email" name="email" placeholder="you@example.com" autocomplete="email" required></label>
 <label>Verification code<input name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{8}" placeholder="8 digits" required></label>
@@ -121,9 +122,64 @@ async function send(action,target){
  }catch{if(el('message'))el('message').textContent='Unable to connect. Please try again.';else location.reload()}
  finally{button.disabled=false}
 }
-if(form)form.onsubmit=e=>{e.preventDefault();send(mode,form)};
+if(form){
+ let shared=false;
+ const toggle=el('cloudChoice');
+ function choice(){
+   toggle.hidden=!['login','register'].includes(mode);
+   toggle.textContent=shared?'Use local or administrator account':'Use website and Android account';
+   if(!shared)return;
+   el('step').textContent='Supabase · Website and Android';
+   el('help').textContent=mode==='register'?'Choose a password of at least 12 characters. Confirm the email link before signing in.':'Use your verified cloud account to sync scans and reviews across devices.';
+   el('forgot').hidden=true;
+   if(mode==='register'){
+     for(const name of ['password','confirm']){
+       form.elements[name].disabled=false;
+       form.elements[name].parentElement.hidden=false;
+     }
+     el('show').hidden=false;
+     el('submitBtn').textContent='Create cloud account';
+   }
+ }
+ toggle.onclick=()=>{shared=!shared;display(mode);choice()};
+ el('forgot').addEventListener('click',()=>{toggle.hidden=true});
+ form.addEventListener('submit',()=>{if(!shared)toggle.hidden=true});
+ if(new URLSearchParams(location.search).get('cloud')==='1')shared=true;
+ choice();
+ form.onsubmit=async e=>{
+   e.preventDefault();
+   if(!shared)return send(mode,form);
+   const {email,password,confirm}=Object.fromEntries(new FormData(form));
+   if(mode==='register' && confirm!==password){el('message').textContent='Passwords do not match.';return}
+   const key='sb_publishable_kane19b8UoMmsIzUjxSkOA_9T1wfwoV';
+   el('submitBtn').disabled=true;
+   try{
+     const path=mode==='register'?'signup':'token?grant_type=password';
+     const r=await fetch('https://eoyavrafpumtefbzcnlm.supabase.co/auth/v1/'+path,{
+       method:'POST',headers:{apikey:key,'Content-Type':'application/json'},body:JSON.stringify({email,password})});
+     const result=await r.json();
+     if(!r.ok)throw Error(result.msg||result.error_description||'Cloud request failed.');
+     if(!result.access_token){
+       display('login');choice();el('message').textContent='Check your email, confirm your address, then sign in here.';return;
+     }
+     const auth=await fetch('/cloud-login',{method:'POST',headers:{Authorization:'Bearer '+result.access_token,'X-Pitaya':'1','Content-Type':'application/json'},body:'{}'});
+     if(!auth.ok)throw Error(auth.status===409?'Sign in with your original account first. Connect Cloud sync in Settings.':'Cloud session could not be verified.');
+     const {uid}=await auth.json();
+     const owner='pitaya:'+uid+':sync:owner';
+     const prior=JSON.parse(localStorage.getItem(owner)||'null');
+     if(prior&&prior!==result.user.id)throw Error('Use a separate browser profile for this account.');
+     localStorage.setItem(owner,JSON.stringify(result.user.id));
+     sessionStorage.setItem('cloud:'+uid,JSON.stringify({access_token:result.access_token,refresh_token:result.refresh_token,expires_at:result.expires_at,email:result.user.email,id:result.user.id}));
+     location.replace('/');
+   }catch(error){el('message').textContent=error.message}
+   finally{el('submitBtn').disabled=false}
+ };
+}
 if(el('invite'))el('invite').onsubmit=e=>{e.preventDefault();send('invite',e.target)};
-if(el('logout'))el('logout').onclick=()=>send('logout');
+if(el('logout'))el('logout').onclick=()=>{
+ for(const k of Object.keys(sessionStorage))if(k.startsWith('cloud:'))sessionStorage.removeItem(k);
+ send('logout');
+};
 if(el('search')){
  el('search').onsubmit=async e=>{
    e.preventDefault();const r=await fetch('/events?'+new URLSearchParams(new FormData(e.target)));

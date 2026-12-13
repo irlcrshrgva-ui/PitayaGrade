@@ -1,0 +1,55 @@
+<!doctype html><html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Cloud account | PitayaGrade</title><link rel="stylesheet" href="styles.css">
+<style>main{max-width:580px;margin:5vh auto;padding:0 16px}label,input{display:block;width:100%}label{margin:20px 0}input{margin-top:8px;padding:14px;border:1px solid #546481;background:#0c1423;color:inherit;border-radius:12px;font:inherit}button{cursor:pointer}output{display:block;margin-top:16px;color:#ffc4dd}li{padding:10px 0;border-bottom:1px solid var(--border)}.card h1{font-size:2rem}a{color:#ff90ba}[hidden]{display:none!important}</style></head>
+<body><main><nav class="nav"><a class="brand" href="index.html"><img src="../assets/logo.png" alt="">PitayaGrade</a><a href="index.html">Back to website</a></nav>
+<section class="card"><div class="eyebrow">Website + Android pilot</div>
+<h1 id="heading">Sign in</h1>
+<form id="credentials"><p>Use the same verified email in the Android pilot under Settings → Cloud sync.</p>
+<label>Email address<input type="email" autocomplete="email" id="email" required></label>
+<label>Password<input type="password" id="password" autocomplete="current-password" minlength="12" required></label>
+<label id="second">Confirm password<input type="password" id="confirm" autocomplete="new-password"></label>
+<div class="actions"><button class="button primary" id="submit">Sign in</button><a href="#register" id="alt">Create account</a></div>
+</form>
+<section id="records" hidden><p>Recent cloud scans · latest 50</p><ul id="history"></ul><div class="actions"><button id="refresh" class="button primary">Refresh</button><button id="leave" class="button secondary">Sign out</button></div></section>
+<output id="feedback" aria-live="polite"></output></section></main>
+<script>
+const $=id=>document.getElementById(id);
+const url='https://eoyavrafpumtefbzcnlm.supabase.co',apikey='sb_publishable_kane19b8UoMmsIzUjxSkOA_9T1wfwoV';
+let token='',timer;
+function render(){
+ const signup=location.hash==='#register';
+ $('heading').textContent=token?'Your scans':signup?'Create account':'Sign in';
+ $('submit').textContent=$('heading').textContent;
+ $('second').hidden=!signup;$('confirm').required=signup;
+ $('password').autocomplete=signup?'new-password':'current-password';
+ $('alt').href=signup?'#login':'#register';$('alt').textContent=signup?'Sign in':'Create account';
+ $('records').hidden=!token;$('credentials').hidden=!!token;
+}
+async function refresh(){
+ const start=token;
+ if(!start)return;
+ try{
+ const r=await fetch(url+'/rest/v1/pitaya_records?kind=eq.scan&payload=not.is.null&select=record_id,changed_at,grade:payload->grade->>label&order=changed_at.desc&limit=50',{headers:{apikey,Authorization:'Bearer '+start},cache:'no-store'});
+ if(!r.ok)throw Error(r.status===401?'Sign in again to refresh your session.':'Unable to load scans.');
+ const rows=await r.json();if(token!==start)return;
+ $('history').replaceChildren(...rows.map(row=>{const li=document.createElement('li');li.textContent=[row.grade||'Scan',row.record_id,new Date(row.changed_at).toLocaleString()].join(' · ');return li;}));
+ $('feedback').textContent=rows.length?'Updated '+new Date().toLocaleTimeString():'No synced scans yet. Connect your Android pilot and choose Sync now.';
+ }catch(err){if(start===token)$('feedback').textContent=err.message}
+}
+$('credentials').onsubmit=async e=>{
+ e.preventDefault();const signup=location.hash==='#register',password=$('password').value;
+ if(signup&&password!==$('confirm').value){$('feedback').textContent='Passwords do not match.';return}
+ $('submit').disabled=true;
+ try{
+ const r=await fetch(url+'/auth/v1/'+(signup?'signup':'token?grant_type=password'),{method:'POST',headers:{apikey,'Content-Type':'application/json'},body:JSON.stringify({email:$('email').value.trim(),password})});
+ const v=await r.json();if(!r.ok)throw Error(v.msg||v.error_description||'Sign-in failed.');
+ $('password').value=$('confirm').value='';
+ if(!v.access_token){$('feedback').textContent='Confirm the email link, then come back here and sign in.';location.hash='login';return}
+ token=v.access_token;render();await refresh();timer=setInterval(refresh,30000)
+ }catch(err){$('feedback').textContent=err.message}finally{$('submit').disabled=false}
+};
+$('refresh').onclick=refresh;
+$('leave').onclick=()=>{const old=token;token='';clearInterval(timer);$('history').replaceChildren();$('feedback').textContent='Signed out on this page.';location.hash='login';render();fetch(url+'/auth/v1/logout?scope=local',{method:'POST',headers:{apikey,Authorization:'Bearer '+old}}).catch(()=>{});};
+window.onhashchange=render;render();
+</script></body></html>

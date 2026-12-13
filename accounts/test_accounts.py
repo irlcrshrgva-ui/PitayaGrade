@@ -21,6 +21,30 @@ class AccountTest(unittest.TestCase):
                 self.assertIn("cid:logo",msg.get_body(("html",)).get_content())
                 self.assertIn("image/png",[part.get_content_type() for part in msg.walk()])
 
+    def test_cloud(self):
+        with tempfile.TemporaryDirectory() as folder:
+            s.app.config.update(TESTING=True,DATABASE=str(Path(folder)/"test.db"))
+            self.assertEqual(s.app.test_cli_runner().invoke(args=["init"]).exit_code,0)
+            a=s.app.test_client()
+            headers={"X-Pitaya":"1","Authorization":"Bearer "+"x"*55}
+            identity={"id":"fixture","email":"test@example.test"}
+            with patch.object(s,"cloud_identity",return_value=identity):
+                def login():
+                    return a.post("/cloud-login",json={},headers=headers)
+                self.assertEqual(login().status_code,403)
+                identity["email_confirmed_at"]="2026-12-12"
+                uid=login().json["uid"]
+                self.assertEqual(login().json["uid"],uid)
+                self.assertEqual(a.get("/events").status_code,403)
+                identity["id"]="different"
+                self.assertEqual(login().status_code,409)
+                item=dict(id="five",kind="scans",operation="updated",eventId="f"*36,user=str(uid))
+                for _ in range(2):
+                    self.assertEqual(a.post("/action/activity",headers=headers,json=item).status_code,200)
+                updates=a.get("/updates").json
+                self.assertEqual(len([e for e in updates if e["module"]=="Scanner"]),1)
+                self.assertIn("#five updated",updates[-1]["description"])
+
     def test_flow(self):
         with tempfile.TemporaryDirectory() as folder, patch.object(s,"deliver") as mail:
             s.app.config.update(TESTING=True,DATABASE=str(Path(folder)/"test.db"))
@@ -83,3 +107,4 @@ class AccountTest(unittest.TestCase):
             post(a,"reset",400,email=email,code=mail.call_args.args[2],password=pw+"4")
 if __name__=="__main__":
     unittest.main()
+
