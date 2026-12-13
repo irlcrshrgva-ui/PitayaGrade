@@ -7,8 +7,8 @@ for sub in ['site','downloads','assets','testing-pack']:
  (out/sub).mkdir(parents=True,exist_ok=True)
 for f in ['downloads/release.json','assets/logo.png']:
  shutil.copyfile('www/'+f,out/f)
-for ext in ['mp4','pdf']:
- f=next(delivery.glob('PitayaGrade_*.'+ext))
+for name in ['PitayaGrade_DemoVideo.mp4','PitayaGrade_UserManual.pdf']:
+ f=delivery/name
  shutil.copy(f,out)
 gallery=''
 for n,label in [('06','Dashboard'),('09','Grading result'),('10','Scan history')]:
