@@ -29,6 +29,14 @@ for f in Path('site').iterdir():
  if f.name=='index.html':
   s=re.sub('<a class="button primary" data-apk-link .*?</a>','<a class="button primary" href="cloud.html#register">Create account</a> <a class="button secondary" href="#guide">Watch demo</a>',s,count=1)
   s=s.replace('<section id="help"',media+'<section id="help"').replace('<div class="build-meta">','<p>Version 1.0.4 predates cloud sync. Use the separate 1.0.6 pilot for account testing.</p><div class="build-meta">')
+  s=s.replace('This APK predates the website account and cloud sync updates.', 'To sync scans, connect your verified account under Settings after installation.')
+  preview=next(images.glob('09-*.png')).name
+  s=re.sub(r'<div class="phone-stage reveal".*?</section>',f"""<figure class="reveal" style="margin:0 auto;width:min(100%,280px)">
+    <img src="../assets/{preview}" alt="Actual PitayaGrade assessment showing the sample fruit and its grading result" style="display:block;width:100%;border-radius:24px;box-shadow:0 14px 40px #33142c26">
+    </figure></div></section>""",s,count=1,flags=re.S)
+  s=s.replace('Leave extra space for installation, scan history and exported reports.', 'Plan for 1 GB free including installation and records. Larger histories need more space.').replace('The build targets devices starting at API 24.', 'API 24 is the installation minimum. Update Android System WebView before scanning. Photo grading was tested on Android 15 with WebView 124.')
+  s=s.replace('<a href="#help">Troubleshooting', '<a href="#guide">Video and manual</a><a href="#help">Troubleshooting')
+ s=s.replace('href="https://github.com/irlcrshrgva-ui/PitayaGrade"', 'href="https://github.com/irlcrshrgva-ui/PitayaGrade/tree/codex/capstone-checklist"')
  (out/'site'/f.name).write_text(s,encoding='utf8')
 (out/'index.html').write_text('<!doctype html><title>PitayaGrade</title><meta http-equiv="refresh" content="0;url=./site/index.html"><a href="./site/index.html">Open PitayaGrade</a>')
 pack=out/'testing-pack'
@@ -76,3 +84,4 @@ class Check(HTMLParser):
     assert (f.parent/v.split('#')[0].split('?')[0]).is_file(),v
 for f in out.rglob('*.html'):Check().feed(f.read_text(encoding='utf8'))
 print('Local links OK')
+

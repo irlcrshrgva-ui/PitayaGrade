@@ -6,6 +6,23 @@ Open the [hosted scanner](https://pitayagrade-field-guide.irlcrshrgva.chatgpt.si
 
 The portal uses [a restricted audit reader](accounts/cloud-review.sql) and [account lifecycle migration](accounts/cloud-invitations.sql) after the base schema. Authorized reviewers can search up to 100 matches, including verified accounts, new sign-ins, recovery requests, password changes, invitations and cloud scan changes. Only an operator can assign a verified user UUID in the private reviewer table. No role is inferred from editable account metadata. Read status is local to the browser.
 
+### Requirements and module guide
+
+Use Android 7 (API 24) or higher for installation and a current Android System WebView for inference. The tested Android 15 emulator with WebView 124 graded an imported photo. WebView 83 on Android 11 failed model loading. Plan for 1 GB free including the 229.5 MB APK, installed files and initial records. A camera is optional for imported photos. Web clients need JavaScript, WebAssembly, browser storage and network access for initial model loading. Cloud sync and email require connectivity.
+
+| Area | Who uses it | Workflow |
+| --- | --- | --- |
+| Website and portal | Visitor | Check requirements, watch the walkthrough, download the PDF or APK, register, verify email, sign in or request recovery. |
+| Scanner | Guest or grower | Import a photo or capture fruit, frame it, check object verification, inspect the suggested grade and review symptoms. |
+| History and feedback | Grower | Reopen saved results, correct notes, review predictions and manage records. Guest data stays local. |
+| Dashboard and analytics | Grower | Compare grade distributions, readiness, quality and visible symptoms by time period. |
+| Reports | Grower | Export farm records or a separate rejection testing CSV. |
+| Settings and notifications | App user | Choose language, configure scan alerts, inspect model availability and thresholds, and connect a verified account for synchronization. |
+| Disease label lab | Research tester | Compare experimental labels separately from fruit quality. |
+| Hosted audit and invitations | Authorized reviewer | Search account and scan events, change local read status and invite a grower to set a password. |
+| Local evaluation gateway | Local administrator and user | Exercise temporary passwords, forced changes, verification and recovery in isolation. See [gateway instructions](accounts/README.md). |
+| Dataset review and training | Research team | Review labels, resolve disagreements and evaluate model candidates using the research tools below. |
+
 ### Hosted invitations
 
 1. Apply the SQL in accounts/cloud-schema.sql, accounts/cloud-review.sql, accounts/cloud-invitations.sql and accounts/cloud-reminders.sql in order on a new Supabase project. The live project already has these migrations. Never put privileged credentials in the browser.
@@ -32,7 +49,7 @@ The full administrator and grower walkthrough runs on the [Flask account gateway
 
 The 1.0.6 pilot installs separately from the stable 1.0.4 download. Android 15 with WebView 124 passed a photo grading and restart check. WebView 83 failed to parse the model runtime. Update WebView before evaluation. The pilot is a debug build for supervised testing. A physical camera, cloud round trip and public release remain to be validated.
 
-To package the static site, run `python scripts/package-landing.py DELIVERY SCREENSHOTS OUTPUT` with an empty output folder. Supply PitayaGrade_UserManual.pdf and PitayaGrade_DemoVideo.mp4 in DELIVERY and the numbered 06, 09 and 10 PNG captures in SCREENSHOTS. Publish only the output directory. Keep evaluator credentials and database files private.
+To package the static site, run `python scripts/package-landing.py DELIVERY SCREENSHOTS OUTPUT` with an empty output folder. Supply PitayaGrade_UserManual.pdf and PitayaGrade_DemoVideo.mp4 in DELIVERY and the numbered 06, 09 and 10 PNG captures in SCREENSHOTS. For this release include capstone-release.json in DELIVERY to override the legacy download. Confirm its downloadUrl, bytes and sha256 match the signed file. Publish only the output directory. Keep evaluator credentials and database files private.
 
 PitayaGrade is a capstone project for AI-assisted pre-harvest quality grading and disease detection of dragon fruit. The Android application is built with Capacitor and runs its bundled ONNX model through ONNX Runtime Web.
 
