@@ -87,6 +87,28 @@ class AccountTest(unittest.TestCase):
             post(b,"login",401,email=guest,password=temp)
             post(b,"login",email=guest,password=pw)
             post(b,"activity",kind="scans")
+            stranger=s.app.test_client()
+            post(stranger,"register",email="third@example.org")
+            post(stranger,"verify",email="third@example.org",code=mail.call_args.args[2],password=pw)
+            post(stranger,"login",email="third@example.org",password=pw)
+            for idx,operation in enumerate(("created","updated","deleted")):
+                for repeat in range(2):
+                    post(b,"activity",kind="rejections",operation=operation,id="sample-7",eventId=str(idx)*36)
+            def changes(client):
+                return [e["action"] for e in client.get("/updates").json if "#sample-7" in e["description"]]
+            self.assertEqual(changes(a),["rejections.created","rejections.updated","rejections.deleted"])
+            self.assertEqual(changes(a),changes(b))
+            self.assertEqual(changes(stranger),[])
+            self.assertEqual(len(a.get("/events?q=sample-7").json),3)
+            post(a,"invite",email="expired@example.org")
+            with s.app.app_context(),s.db() as c:
+                c.execute("UPDATE users SET expires=1 WHERE email='expired@example.org'")
+            for count in [1,0]:
+                job=s.app.test_cli_runner().invoke(args=["check-invitations"])
+                self.assertEqual(job.output.strip(),str(count))
+            self.assertEqual(len(a.get("/events?q=invite.expired").json),1)
+            self.assertTrue(any(e["action"]=="invite.expired" for e in a.get("/updates").json))
+            self.assertFalse(any(e["action"]=="invite.expired" for e in b.get("/updates").json))
             self.assertTrue(a.get("/events?q=scans&role=user").json)
             self.assertFalse(a.get("/events?q=scans&role=admin").json)
             self.assertTrue(b.get("/updates").json)

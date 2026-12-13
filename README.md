@@ -1,5 +1,25 @@
 # PitayaGrade
 
+## Capstone evaluation branch · 14 December 2026
+
+[Public field guide](https://pitayagrade-field-guide.irlcrshrgva.chatgpt.site/site/index.html?v=2) · [Account portal](https://pitayagrade-field-guide.irlcrshrgva.chatgpt.site/site/cloud.html?v=2) · [PDF manual](https://pitayagrade-field-guide.irlcrshrgva.chatgpt.site/PitayaGrade_UserManual.pdf) · [Recorded walkthrough](https://pitayagrade-field-guide.irlcrshrgva.chatgpt.site/PitayaGrade_DemoVideo.mp4)
+
+The public site serves the guide and Supabase account portal. Check registration, sign-in, recovery, recent cloud scans and the activity feed there. Email confirmation was verified for a project mailbox. Public delivery requires a configured SMTP sender and a permitted recovery redirect. Use the portal URL above without the query string in the Supabase redirect allowlist.
+
+The full administrator and grower walkthrough runs on the [Flask account gateway](accounts/README.md). The gateway has an independent SQLite account store. A verified Supabase identity can link to a matching signed-in grower. Administrators use gateway credentials. For cloud table definitions and access rules see [cloud setup](accounts/CLOUD.md) and [SQL](accounts/cloud-schema.sql).
+
+| Evaluation | Implementation | Recording |
+|---|---|---|
+| Enrollment, confirmation and password recovery | [Forms](accounts/account.html), [handlers and mail](accounts/server.py), [cloud portal](site/cloud.html) | 00:05–00:24, simulated delivery |
+| Capture, grade, history, analytics and CSV export | [Scanner](js/scanner.js), [history](js/history.js), [dashboard](js/dashboard.js) | 00:24–00:57 |
+| Offline changes, sync and conflict handling | [Client](js/cloud-sync.js), [simulation](tests/cloud-sync.test.js) | 00:57, settings only |
+| Invitations, forced changes and audit search | [Gateway](accounts/server.py), [role tests](accounts/test_accounts.py) | 01:05–01:27 |
+| Notification delivery, badge and read state | [Activity queue](accounts/bridge.js), [notifications](js/notifications.js) | 01:27 to end |
+
+The 1.0.6 pilot installs separately from the stable 1.0.4 download. Android 15 with WebView 124 passed a photo grading and restart check. WebView 83 failed to parse the model runtime. Update WebView before evaluation. The pilot is a debug build for supervised testing. A physical camera, cloud round trip and public release remain to be validated.
+
+To package the static site, run `python scripts/package-landing.py DELIVERY SCREENSHOTS OUTPUT` with an empty output folder. Supply PitayaGrade_UserManual.pdf and PitayaGrade_DemoVideo.mp4 in DELIVERY and the numbered 06, 09 and 10 PNG captures in SCREENSHOTS. Publish only the output directory. Keep evaluator credentials and database files private.
+
 PitayaGrade is a capstone project for AI-assisted pre-harvest quality grading and disease detection of dragon fruit. The Android application is built with Capacitor and runs its bundled ONNX model through ONNX Runtime Web.
 
 ## Intended final pipeline

@@ -1,5 +1,14 @@
 # PitayaGrade hosted accounts
 
+## Local evaluation
+
+After building www and installing the dependencies below, run `python evaluator.py` from accounts. Open http://127.0.0.1:5179/site/ and use the generated admin and user credentials in `~/.pitaya-review/logins.txt` in separate browser profiles. These are local test identities. The loopback evaluator shows test codes on screen and initializes four labeled synthetic scans per evaluator in a fresh profile. Never expose this server to the network.
+
+1. Compare History on both accounts and export the report. Edit one record. The administrator should see the activity within the next polling cycle.
+2. Register a third account. Check its alerts and verify it cannot open /events. On the administrator account search by record ID.
+3. Invite a disposable address and change its temporary password. Leave another invitation unused for 15 minutes. The evaluator checks expiry once a minute. On a production gateway run `python -m flask --app server check-invitations` every minute with the gateway environment. Each expired invitation generates one reminder.
+4. Run `python -m unittest -v` for role isolation, code reuse, expiry, duplicate event suppression and delivery formatting.
+
 This branch adds an optional hosted gateway for the existing www application. Run from this directory after building the web assets with npm ci and npm run build at repository root. A static Pages deployment and previously distributed APKs do not run Python.
 
 ## Setup
@@ -24,6 +33,6 @@ This branch adds an optional hosted gateway for the existing www application. Ru
 
 The test suite uses a disposable database, Flask test clients and mocked mail transport. It checks access restrictions, invitation and reset flows, code expiration and reuse, event filtering, log deletion protection, the app entry page and email composition. No external email is sent.
 
-Scan and rejection events are device-reported changes, without images or detailed per-record diffs. Failed offline reports are not queued. Device storage is namespaced for convenience, not encrypted or protected from someone with browser profile access. Use separate profiles on shared devices. Audit records are append-only through the service. Anyone controlling the database file remains privileged. Session logout invalidates all sessions for that account.
+Scan and rejection events report device changes without images or detailed diffs. The gateway browser queues events in account-scoped storage and retries after reconnecting. Use separate profiles on shared devices. The service enforces append-only audit records. The database operator remains privileged. Logout invalidates all gateway sessions for that account.
 
 This is a single-instance evaluation build. SMTP delivery is synchronous. Confirm live mail, device behavior, network failures, session handling and hosting before claiming acceptance. The website, registration, recovery, profile and dashboard share one origin. Use /site/ for public entry, /register for enrollment and /account for sign-in or profile. The hosted gateway does not secure standalone APKs or other copies of the static app.

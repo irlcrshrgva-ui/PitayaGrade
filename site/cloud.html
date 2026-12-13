@@ -6,50 +6,86 @@
 <section class="card"><div class="eyebrow">Website + Android pilot</div>
 <h1 id="heading">Sign in</h1>
 <form id="credentials"><p>Use the same verified email in the Android pilot under Settings → Cloud sync.</p>
-<label>Email address<input type="email" autocomplete="email" id="email" required></label>
+<label id="emailLabel">Email address<input type="email" autocomplete="email" id="email" required></label>
 <label>Password<input type="password" id="password" autocomplete="current-password" minlength="12" required></label>
 <label id="second">Confirm password<input type="password" id="confirm" autocomplete="new-password"></label>
 <div class="actions"><button class="button primary" id="submit">Sign in</button><a href="#register" id="alt">Create account</a></div>
-</form>
+<button type="button" class="button secondary" id="forgot">Forgot password?</button>
+<p id="notice">Pilot access depends on email delivery. If your address is rejected, contact the project team.</p></form>
 <section id="records" hidden><p>Recent cloud scans · latest 50</p><ul id="history"></ul><div class="actions"><button id="refresh" class="button primary">Refresh</button><button id="leave" class="button secondary">Sign out</button></div></section>
-<output id="feedback" aria-live="polite"></output></section></main>
+<output id="feedback" aria-live="polite"></output>
+<section id="activity" hidden><h2>Activity</h2><button class="button secondary" id="mark">Mark all read</button><ul id="events" aria-live="polite"></ul></section></section></main>
 <script>
 const $=id=>document.getElementById(id);
 const url='https://eoyavrafpumtefbzcnlm.supabase.co',apikey='sb_publishable_kane19b8UoMmsIzUjxSkOA_9T1wfwoV';
-let token='',timer;
+const callback=new URLSearchParams(location.hash.slice(1));
+let recovery=callback.get('type')==='recovery'?callback.get('access_token'):'';
+if(callback.has('access_token')||callback.has('error'))history.replaceState(null,'',location.pathname);
+let token='',timer,owner='',busy=false;
+const redirect=encodeURIComponent(location.origin+location.pathname);
+const auth=(path,body,method='POST',bearer='')=>fetch(url+'/auth/v1/'+path,{method,headers:{apikey,'Content-Type':'application/json',...(bearer?{Authorization:'Bearer '+bearer}:{})},body:JSON.stringify(body)});
+$('forgot').onclick=async()=>{
+ if(!$('email').reportValidity())return;
+ $('forgot').disabled=true;
+ try{
+ const r=await auth('recover?redirect_to='+redirect,{email:$('email').value.trim()});
+ $('feedback').textContent=r.ok?'Check your inbox for a recovery link.':'Recovery unavailable. Please try again later.';
+ }catch{$('feedback').textContent='Check your internet connection.'}finally{$('forgot').disabled=false}
+};
 function render(){
  const signup=location.hash==='#register';
- $('heading').textContent=token?'Your scans':signup?'Create account':'Sign in';
+ $('heading').textContent=recovery?'Set new password':token?'Your scans':signup?'Create account':'Sign in';
  $('submit').textContent=$('heading').textContent;
- $('second').hidden=!signup;$('confirm').required=signup;
- $('password').autocomplete=signup?'new-password':'current-password';
+ $('emailLabel').hidden=!!recovery;$('email').required=!recovery;
+ $('alt').hidden=!!recovery;$('forgot').hidden=signup||!!recovery;
+ $('second').hidden=!signup&&!recovery;$('confirm').required=signup||!!recovery;
+ $('password').autocomplete=signup||recovery?'new-password':'current-password';
+ $('activity').hidden=!token;
  $('alt').href=signup?'#login':'#register';$('alt').textContent=signup?'Sign in':'Create account';
  $('records').hidden=!token;$('credentials').hidden=!!token;
 }
 async function refresh(){
  const start=token;
- if(!start)return;
+ if(!start||busy)return;
+ busy=true;
  try{
  const r=await fetch(url+'/rest/v1/pitaya_records?kind=eq.scan&payload=not.is.null&select=record_id,changed_at,grade:payload->grade->>label&order=changed_at.desc&limit=50',{headers:{apikey,Authorization:'Bearer '+start},cache:'no-store'});
  if(!r.ok)throw Error(r.status===401?'Sign in again to refresh your session.':'Unable to load scans.');
  const rows=await r.json();if(token!==start)return;
  $('history').replaceChildren(...rows.map(row=>{const li=document.createElement('li');li.textContent=[row.grade||'Scan',row.record_id,new Date(row.changed_at).toLocaleString()].join(' · ');return li;}));
  $('feedback').textContent=rows.length?'Updated '+new Date().toLocaleTimeString():'No synced scans yet. Connect your Android pilot and choose Sync now.';
- }catch(err){if(start===token)$('feedback').textContent=err.message}
+ const feed=await fetch(url+'/rest/v1/pitaya_activity?select=id,kind,record_id,action,created_at&order=id.desc&limit=30',{headers:{apikey,Authorization:'Bearer '+start},cache:'no-store'});
+ if(!feed.ok)throw Error('Could not load activity.');
+ const items=await feed.json();if(start!==token)return;
+ const key='pitaya:read:'+owner;
+ function draw(){
+ const seen=Number(localStorage.getItem(key)||0);
+ $('mark').textContent='Mark all read ('+items.filter(i=>i.id>seen).length+' unread)';
+ $('events').replaceChildren(...items.map(i=>{const li=document.createElement('li');li.textContent=(i.id>seen?'New · ':'')+i.kind+' #'+i.record_id+' '+i.action+' · '+new Date(i.created_at).toLocaleString();return li;}));
+ }
+ $('mark').onclick=()=>{localStorage.setItem(key,items[0]?.id||0);draw()};draw();
+ }catch(err){if(start===token)$('feedback').textContent=err.message}finally{busy=false}
 }
 $('credentials').onsubmit=async e=>{
  e.preventDefault();const signup=location.hash==='#register',password=$('password').value;
- if(signup&&password!==$('confirm').value){$('feedback').textContent='Passwords do not match.';return}
+ if((signup||recovery)&&password!==$('confirm').value){$('feedback').textContent='Passwords do not match.';return}
  $('submit').disabled=true;
  try{
- const r=await fetch(url+'/auth/v1/'+(signup?'signup':'token?grant_type=password'),{method:'POST',headers:{apikey,'Content-Type':'application/json'},body:JSON.stringify({email:$('email').value.trim(),password})});
+ if(recovery){
+ const saved=await auth('user',{password},'PUT',recovery);
+ if(!saved.ok)throw Error('Could not change password. Try a new recovery link and a different password.');
+ await auth('logout?scope=local',{},'POST',recovery).catch(()=>{});
+ recovery='';$('credentials').reset();$('feedback').textContent='Password changed. Sign in.';render();return;
+ }
+ const r=await auth(signup?'signup?redirect_to='+redirect:'token?grant_type=password',{email:$('email').value.trim(),password});
  const v=await r.json();if(!r.ok)throw Error(v.msg||v.error_description||'Sign-in failed.');
  $('password').value=$('confirm').value='';
  if(!v.access_token){$('feedback').textContent='Confirm the email link, then come back here and sign in.';location.hash='login';return}
- token=v.access_token;render();await refresh();timer=setInterval(refresh,30000)
+ owner=v.user.id;token=v.access_token;render();await refresh();if(token)timer=setInterval(refresh,10000)
  }catch(err){$('feedback').textContent=err.message}finally{$('submit').disabled=false}
 };
 $('refresh').onclick=refresh;
 $('leave').onclick=()=>{const old=token;token='';clearInterval(timer);$('history').replaceChildren();$('feedback').textContent='Signed out on this page.';location.hash='login';render();fetch(url+'/auth/v1/logout?scope=local',{method:'POST',headers:{apikey,Authorization:'Bearer '+old}}).catch(()=>{});};
+$('leave').addEventListener('click',()=>{$('events').replaceChildren();$('mark').onclick=null;owner='';$('credentials').reset()});
 window.onhashchange=render;render();
 </script></body></html>

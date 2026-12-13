@@ -57,13 +57,13 @@ window.addEventListener('load', async () => {
       if(!navigator.onLine || PitayaApp.settings.offlineMode)return;
       await auditQueue.flush();
       const saved=pitayaStorage.getItem('eventCursor');
-      const r=await fetch('/updates?after='+(saved===null?-1:Number(saved))+'&user='+pitayaUser);
+      const r=await fetch('/updates?after='+(Number(saved)||0)+'&user='+pitayaUser);
       if(r.status===401)return location.replace('/account');
       if(r.ok){
         const events=await r.json();
-        if(saved===null)pitayaStorage.setItem('eventCursor',events[0]?.id||0);
-        else for(const row of events){
-          if(!NotificationManager.add({title:row.module,body:row.description}))break;
+        for(const row of events){
+          if(row.id<=Number(pitayaStorage.getItem('eventCursor')))continue;
+          if(!NotificationManager.add({title:row.module+(row.status==='failed'?' · Failed':''),body:row.description}))break;
           pitayaStorage.setItem('eventCursor',row.id);
         }
       }

@@ -52,6 +52,20 @@ def promote():
         c.execute("UPDATE users SET role='admin',version=version+1 WHERE id=?", (u["id"],))
         event(None, "promote", "Operator promoted account #"+str(u["id"]))
 
+def expired_invitations():
+    """Remind administrators once per expired invitation without exposing credentials."""
+    with db() as c:
+        c.execute("BEGIN IMMEDIATE")
+        rows=c.execute("SELECT * FROM users WHERE temporary=1 AND purpose='temporary' AND expires<=?",(int(time.time()),)).fetchall()
+        for u in rows:
+            event(u,"invite.expired",f"Invitation for account #{u['id']} expired. Reissue if needed.")
+            c.execute("UPDATE users SET purpose='expired',password=NULL WHERE id=?",(u["id"],))
+        return len(rows)
+
+@app.cli.command("check-invitations")
+def check_invitations():
+    print(expired_invitations())
+
 def event(u, action, description, status="success", module="Accounts"):
     db().execute("INSERT INTO events(actor,role,module,action,description,status) VALUES(?,?,?,?,?,?)",
         (u["id"] if u else 0, u["role"] if u else "operator", module, action, description, status))
@@ -135,8 +149,9 @@ def updates():
     after = request.args.get("after",0,type=int)
     if after < 0:
         return jsonify([dict(db().execute("SELECT coalesce(max(id),0) as id FROM events").fetchone())])
-    rows = db().execute("""SELECT id,module,description FROM events WHERE id>? AND
-        (actor=? OR (?='admin' AND action IN ('register','verify','invite'))) ORDER BY id LIMIT 50""",
+    rows = db().execute("""SELECT id,module,description,action,status FROM events WHERE id>? AND
+        (actor=? OR (?='admin' AND (action IN ('register','verify','invite','invite.expired','change')
+        OR module='Scanner' OR status='failed'))) ORDER BY id LIMIT 50""",
         (after,g.user["id"],g.user["role"]))
     return jsonify([dict(r) for r in rows])
 
@@ -244,6 +259,7 @@ def action(action):
             try:
                 deliver(email,purpose,token)
             except (OSError,KeyError,smtplib.SMTPException):
+                event(g.user if temp else u,"delivery.failed","Could not send "+purpose+" email","failed")
                 return reply("Email delivery unavailable. Contact the operator.",503)
             c.execute("INSERT OR IGNORE INTO users(email) VALUES(?)",(email,))
             c.execute("""UPDATE users SET code=?,purpose=?,expires=?,temporary=?,
@@ -268,11 +284,14 @@ def action(action):
             event(u,"login","Signed in")
             return reply("Signed in",go="/")
         if action not in ("verify","reset","change"): abort(404)
-        if not u or (u["expires"] or 0)<=now: return reply(invalid,400)
+        if not u or (u["expires"] or 0)<=now:
+            if u: event(u,action,"Expired or already used credential","failed")
+            return reply(invalid,400)
         if action=="change":
             if not u["temporary"] or session.get("stamp")!=u["version"] or session.get("expiry")!=u["expires"]:
                 return reply(invalid,400)
         elif u["purpose"]!=action or not hmac.compare_digest(u["code"] or "",digest(code)):
+            event(u,action,"Invalid confirmation code","failed")
             return reply(invalid,400)
         if not 12<=len(pw)<=256 or (u["password"] and check_password_hash(u["password"],pw)):
             return reply("Choose a different password of 12–256 characters.",400)
