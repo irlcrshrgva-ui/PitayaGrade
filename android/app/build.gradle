@@ -49,6 +49,12 @@ android {
             }
         }
         release {
+            if (System.getenv('PITAYAGRADE_CAPSTONE_RELEASE') == '1') {
+                applicationIdSuffix '.capstone'
+                versionNameSuffix '-capstone'
+                resValue 'string', 'app_name', 'PitayaGrade Capstone'
+                resValue 'string', 'title_activity_main', 'PitayaGrade Capstone'
+            }
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
             if (releaseSigningReady) {

@@ -2,6 +2,12 @@
 
 ## Capstone evaluation branch · 14 December 2026
 
+Open the [hosted scanner](https://pitayagrade-field-guide.irlcrshrgva.chatgpt.site/app/index.html) for a browser-only guest assessment. For shared records, first sign in at the [cloud portal](https://pitayagrade-field-guide.irlcrshrgva.chatgpt.site/site/cloud.html) and select **Open my dashboard** in the same tab. Guest history remains on the original browser. Use separate profiles on shared computers. The first scan downloads model weights from the public project and checks their SHA-256 hashes. Keep the browser online during setup.
+
+The portal uses [a restricted audit reader](accounts/cloud-review.sql) after the base schema. Authorized reviewers can search up to 100 recent events, including confirmed registrations and cloud scan changes. Only an operator can assign a verified user UUID in the private reviewer table. No role is inferred from editable account metadata. The separate local invitation and expiry workflow still requires a hosted mail service.
+
+To build the separate signed Android edition, export PITAYAGRADE_CAPSTONE_RELEASE=1 and the four signing variables documented in android/app/build.gradle. Run Capacitor sync and Gradle assembleRelease with the Android SDK and Java 21. The resulting app uses the .capstone suffix, so it does not overwrite the original installation.
+
 [Public field guide](https://pitayagrade-field-guide.irlcrshrgva.chatgpt.site/site/index.html?v=2) · [Account portal](https://pitayagrade-field-guide.irlcrshrgva.chatgpt.site/site/cloud.html?v=2) · [PDF manual](https://pitayagrade-field-guide.irlcrshrgva.chatgpt.site/PitayaGrade_UserManual.pdf) · [Recorded walkthrough](https://pitayagrade-field-guide.irlcrshrgva.chatgpt.site/PitayaGrade_DemoVideo.mp4)
 
 The public site serves the guide and Supabase account portal. Check registration, sign-in, recovery, recent cloud scans and the activity feed there. Email confirmation was verified for a project mailbox. Public delivery requires a configured SMTP sender and a permitted recovery redirect. Use the portal URL above without the query string in the Supabase redirect allowlist.

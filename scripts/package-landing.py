@@ -35,6 +35,40 @@ pack=out/'testing-pack'
 (pack/'device-test.csv').write_text('Test,Device,Android,Build,Outcome,Notes\n'+''.join(t+',,,,,\n' for t in 'Install|Launch|Camera permission|Camera capture|Photo import|Prediction|History|Edit record|Filter|Analytics|Export CSV|Offline scan|Reconnect|Cloud login on pilot|Compare synced record|Restart'.split('|')))
 (pack/'uat.csv').write_text('Task,Tester,Result,Feedback\n'+''.join(t+',,,\n' for t in 'Install|Grade a fruit|Interpret result|Find scan|Export report|Find help'.split('|')))
 (pack/'README.txt').write_text('Record the exact build and Android version. Leave untested results blank. Use disposable data. Public 1.0.4 SHA-256 '+json.loads((out/'downloads/release.json').read_text())['sha256'])
+app=out/'app'
+web=Path('www')
+for folder in ['js','css','assets','model/health','model/disease']:
+ (app/folder).mkdir(parents=True,exist_ok=True)
+for f in ['ort.min.js','ort-wasm-simd-threaded.mjs','ort-wasm-simd-threaded.wasm','onnxruntime-LICENSE','manifest.webmanifest','assets/logo.png','disease-lab.html','model/health/evaluation.json','model/disease/evaluation.json','model/health/classifier.onnx','model/disease/classifier.onnx']:
+ shutil.copyfile(web/f,app/f)
+for f in (web/'css').glob('*.css'):shutil.copy(f,app/'css')
+shutil.copyfile('scripts/hosted-browser.js',app/'js/hosted-browser.js')
+for f in (web/'js').glob('*.js'):
+ s=f.read_text(encoding='utf-8-sig')
+ if f.name!='cloud-sync.js':s=s.replace('localStorage.', 'pitayaStorage.')
+ s=s.replace('this.ASSET_BASE + model.modelPath, {','await pgModel(model), {').replace('WebAppInstall.init();','').replace('&& !isLocalPreview','&& false')
+ (app/'js'/f.name).write_text(s,encoding='utf8')
+s=(web/'index.html').read_text(encoding='utf-8-sig').replace('<body>','<body><script src="js/hosted-browser.js"></script>')
+s=s.replace('<button class="header-btn" id="notificationsBtn"','<a href="../site/cloud.html" style="font-size:13px;color:var(--color-primary);font-weight:700">Account</a><button class="header-btn" id="notificationsBtn"')
+s=s.replace('https://irlcrshrgva-ui.github.io/PitayaGrade/site/','../site/').replace('href="../site/"','href="../site/index.html"')
+(app/'index.html').write_text(s,encoding='utf8')
+home=out/'site/index.html'
+home.write_text(home.read_text(encoding='utf8').replace('<a class="button secondary" href="#guide">','<a class="button secondary" href="../app/index.html">Open scanner</a> <a class="button secondary" href="#guide">').replace('Pilot walkthrough','Recorded walkthrough').replace('The online portal displays synced records from the pilot.','The account portal shows your synced scans. Sign in before opening the scanner to sync your records. Guest scans stay in this browser.'),encoding='utf8')
+if (delivery/'capstone-release.json').exists():
+ import hashlib
+ metadata=delivery/'capstone-release.json'
+ release=json.loads(metadata.read_text(encoding='utf-8-sig'))
+ apk=delivery/release['file']
+ if apk.stat().st_size!=release['bytes'] or hashlib.file_digest(apk.open('rb'),'sha256').hexdigest()!=release['sha256']:
+  raise ValueError('APK and release metadata differ')
+ shutil.copyfile(metadata,out/'downloads/release.json')
+ for f in (out/'site').glob('*.html'):
+  s=f.read_text(encoding='utf8')
+  s=s.replace('Version 1.0.4 predates cloud sync. Use the separate 1.0.6 pilot for account testing.','This capstone edition installs alongside the original app. Use an up-to-date Android System WebView. Existing local records stay in the original app.')
+  s=s.replace('https://github.com/irlcrshrgva-ui/PitayaGrade/releases/latest/download/PitayaGrade-1.0.4.apk',release['downloadUrl'])
+  s=s.replace('1.0.4',release['version']).replace('189 MB · 180.7 MiB',f"{release['bytes']/1e6:.1f} MB · {release['bytes']/1048576:.1f} MiB")
+  f.write_text(s,encoding='utf8')
+ (pack/'README.txt').write_text('Use disposable data. Capstone edition '+release['version']+' SHA-256 '+release['sha256'])
 class Check(HTMLParser):
  def handle_starttag(self,t,a):
   for k,v in a:

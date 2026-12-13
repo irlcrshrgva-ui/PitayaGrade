@@ -138,7 +138,15 @@ const Scanner = {
     const request = ++this.imageRequest;
     const reader = new FileReader();
     reader.onload = (e) => this.loadDataUrl(e.target.result, file.name || '', request);
-    reader.onerror = () => ToastManager.show('Unable to read image file.', 'error');
+    let retried = false;
+    reader.onerror = () => {
+      if (request !== this.imageRequest || this.isProcessing) return;
+      if (retried) return ToastManager.show('Cannot read this photo. Select it again or choose a different file.', 'error');
+      retried = true;
+      setTimeout(() => {
+        if (request === this.imageRequest && !this.isProcessing) reader.readAsDataURL(file);
+      }, 400);
+    };
     reader.readAsDataURL(file);
   },
 

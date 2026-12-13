@@ -13,7 +13,13 @@
 <button type="button" class="button secondary" id="forgot">Forgot password?</button>
 <p id="notice">Pilot access depends on email delivery. If your address is rejected, contact the project team.</p></form>
 <section id="records" hidden><p>Recent cloud scans · latest 50</p><ul id="history"></ul><div class="actions"><button id="refresh" class="button primary">Refresh</button><button id="leave" class="button secondary">Sign out</button></div></section>
+<p><a href="../app/index.html" class="button primary" id="openApp">Open scanner</a></p>
 <output id="feedback" aria-live="polite"></output>
+<section id="audit" hidden><h2>Administrator activity</h2>
+<p>Recent cloud scans and verified accounts. Roles reflect current access.</p>
+<label>Filter activity<input id="filter" type="search" placeholder="Record ID, action, module or role" maxlength="100"></label>
+<output id="auditNotice" aria-live="polite"></output>
+<button id="ack" class="button secondary">Mark viewed</button><ul id="auditRows"></ul></section>
 <section id="activity" hidden><h2>Activity</h2><button class="button secondary" id="mark">Mark all read</button><ul id="events" aria-live="polite"></ul></section></section></main>
 <script>
 const $=id=>document.getElementById(id);
@@ -23,6 +29,39 @@ let recovery=callback.get('type')==='recovery'?callback.get('access_token'):'';
 if(callback.has('access_token')||callback.has('error'))history.replaceState(null,'',location.pathname);
 let token='',timer,owner='',busy=false;
 const redirect=encodeURIComponent(location.origin+location.pathname);
+const sessionKey='pg-web-session';
+let auditRequest=0;
+async function review(){
+ const current=token,seq=++auditRequest;
+ if(!current)return;
+ try{
+  const r=await fetch(url+'/rest/v1/rpc/pitaya_review',{method:'POST',headers:{apikey,Authorization:'Bearer '+current,'Content-Type':'application/json'},body:JSON.stringify({q:$('filter').value.trim()})});
+  if(!r.ok)throw Error();
+  const rows=await r.json();
+  if(current!==token||seq!==auditRequest)return;
+  $('audit').hidden=!Array.isArray(rows);
+  $('auditRows').replaceChildren();
+  if($('audit').hidden)return;
+  const key='pg-audit-seen:'+owner;
+  const seen=new Set(JSON.parse(localStorage.getItem(key)||'[]'));
+  function draw(){
+   const count=rows.filter(row=>!seen.has(row.event_id)).length;
+   $('auditNotice').textContent=count+' unread · '+rows.length+' matches (latest 100)';
+   $('auditRows').replaceChildren(...rows.map(row=>{
+    const li=document.createElement('li');li.style.overflowWrap='anywhere';
+    const heading=document.createElement('strong');
+    heading.textContent=(seen.has(row.event_id)?'':'New · ')+row.module+' · '+row.action;
+    const details=document.createElement('p');
+    details.textContent=[row.description,row.status,row.role,row.actor,new Date(row.occurred).toLocaleString()].join(' · ');
+    li.append(heading,details);return li;
+   }));
+  }
+  $('ack').onclick=()=>{for(const row of rows)seen.add(row.event_id);localStorage.setItem(key,JSON.stringify([...seen].slice(-500)));draw()};
+  draw();
+ }catch{if(token===current&&seq===auditRequest){$('audit').hidden=true;$('auditRows').replaceChildren()}}
+}
+let debounce;
+$('filter').oninput=()=>{clearTimeout(debounce);debounce=setTimeout(review,300)};
 const auth=(path,body,method='POST',bearer='')=>fetch(url+'/auth/v1/'+path,{method,headers:{apikey,'Content-Type':'application/json',...(bearer?{Authorization:'Bearer '+bearer}:{})},body:JSON.stringify(body)});
 $('forgot').onclick=async()=>{
  if(!$('email').reportValidity())return;
@@ -41,6 +80,7 @@ function render(){
  $('second').hidden=!signup&&!recovery;$('confirm').required=signup||!!recovery;
  $('password').autocomplete=signup||recovery?'new-password':'current-password';
  $('activity').hidden=!token;
+ $('openApp').textContent=token?'Open my dashboard':'Try scanner on this device';
  $('alt').href=signup?'#login':'#register';$('alt').textContent=signup?'Sign in':'Create account';
  $('records').hidden=!token;$('credentials').hidden=!!token;
 }
@@ -48,6 +88,7 @@ async function refresh(){
  const start=token;
  if(!start||busy)return;
  busy=true;
+ review();
  try{
  const r=await fetch(url+'/rest/v1/pitaya_records?kind=eq.scan&payload=not.is.null&select=record_id,changed_at,grade:payload->grade->>label&order=changed_at.desc&limit=50',{headers:{apikey,Authorization:'Bearer '+start},cache:'no-store'});
  if(!r.ok)throw Error(r.status===401?'Sign in again to refresh your session.':'Unable to load scans.');
@@ -81,11 +122,19 @@ $('credentials').onsubmit=async e=>{
  const v=await r.json();if(!r.ok)throw Error(v.msg||v.error_description||'Sign-in failed.');
  $('password').value=$('confirm').value='';
  if(!v.access_token){$('feedback').textContent='Confirm the email link, then come back here and sign in.';location.hash='login';return}
+ if(!v.user.email_confirmed_at)throw Error('Verify your address before sign-in.');
+ sessionStorage.setItem(sessionKey,JSON.stringify({email:v.user.email,id:v.user.id,access_token:v.access_token,refresh_token:v.refresh_token,expires_at:v.expires_at}));
  owner=v.user.id;token=v.access_token;render();await refresh();if(token)timer=setInterval(refresh,10000)
  }catch(err){$('feedback').textContent=err.message}finally{$('submit').disabled=false}
 };
 $('refresh').onclick=refresh;
 $('leave').onclick=()=>{const old=token;token='';clearInterval(timer);$('history').replaceChildren();$('feedback').textContent='Signed out on this page.';location.hash='login';render();fetch(url+'/auth/v1/logout?scope=local',{method:'POST',headers:{apikey,Authorization:'Bearer '+old}}).catch(()=>{});};
 $('leave').addEventListener('click',()=>{$('events').replaceChildren();$('mark').onclick=null;owner='';$('credentials').reset()});
+$('leave').addEventListener('click',()=>{sessionStorage.removeItem(sessionKey);$('auditRows').replaceChildren();$('audit').hidden=true;$('filter').value='';$('ack').onclick=null});
 window.onhashchange=render;render();
+const savedSession=JSON.parse(sessionStorage.getItem(sessionKey)||'null');
+if(savedSession&&!recovery&&!location.hash.includes('register')&&savedSession.expires_at>Date.now()/1000){
+ owner=savedSession.id;token=savedSession.access_token;render();refresh();timer=setInterval(refresh,10000);
+}else sessionStorage.removeItem(sessionKey);
+window.addEventListener('pageshow',e=>{if(e.persisted)location.reload()});
 </script></body></html>
