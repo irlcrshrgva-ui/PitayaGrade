@@ -1,0 +1,11 @@
+{
+  "metadata": "{\r\n  \"version\": \"1.0.6-capstone\",\r\n  \"file\": \"PitayaGrade-Capstone-1.0.6.apk\",\r\n  \"downloadUrl\": \"https://github.com/irlcrshrgva-ui/PitayaGrade/releases/download/capstone-1.0.6/PitayaGrade-Capstone-1.0.6.apk\",\r\n  \"sha256\": \"c4f800cebe14378c8d618dd5e76a58d5cb32afa7a17222c802fe043a280fe7ed\",\r\n  \"bytes\": 229497558,\r\n  \"commit\": \"6bb0f4d7497cf9dc1ecb266af85fee70bc55185b\",\r\n  \"builtAt\": \"2026-12-13T19:48:09.5260560Z\",\r\n  \"signedRelease\": true,\r\n  \"channel\": \"Capstone evaluation\"\r\n}\r\n",
+  "media": {
+    "Captions.vtt": "b2f46c9d12c41697f0851eab9cb2063ee9d98aaeb607e093dfbf25fe5a762653",
+    "PitayaGrade_UserManual.pdf": "e296eed61924ef8b1218ba2f8943d5586e3e1029870f631ddf4dd2def8bd63d7",
+    "PitayaGrade_DemoVideo.mp4": "ec1f9af76b1bc30bc01e10faf6e76cafb252dc98c733277a85906af3ff9f1737",
+    "assets/06-dashboard.png": "c369bf292f4bda96433d8169655941613de2d9626a867c75f9d92084aefe71e4",
+    "assets/09-result.png": "2d48206fccbe359f8c794ccf7bae24b70934d5e4e621a5b30810bb92c78ea61f",
+    "assets/10-history.png": "a437b870aba30da64fe9a3e7fcb20c73cd32cd4a39f05a87be165c35b31074e5"
+  }
+}

@@ -42,6 +42,12 @@ Pop-Location
 
 For the signed Android package use the Android development section below. The checked-in application code has no signing key. For public deployment follow the cloud setup in [accounts](accounts/README.md) and [email configuration](supabase/templates/README.md). A local test pass does not prove inbox delivery.
 
+### Rebuild the published site from public files
+
+After npm run build, run the following command with Python 3.11 or newer from the checkout root. Choose an empty output directory. Allow 300 MB of temporary disk space and an internet connection. The script downloads the signed Android release, manual, captions, video and example screenshots, checks their SHA-256 digests and runs the site packager. No private account files or signing key are required. A changed public release stops the build until the corresponding manifest has been reviewed.
+
+    python scripts/rebuild-capstone.py ../capstone-dist
+
 ### Hosted invitations
 
 1. Apply the SQL in accounts/cloud-schema.sql, accounts/cloud-review.sql, accounts/cloud-invitations.sql and accounts/cloud-reminders.sql in order on a new Supabase project. The live project already has these migrations. Never put privileged credentials in the browser.
