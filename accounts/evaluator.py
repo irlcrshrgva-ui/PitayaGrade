@@ -32,8 +32,10 @@ def setup():
 def fixtures(response):
     if s.request.path=="/bridge.js" and response.status_code==200 and s.g.user["email"] in {"admin@example.test","user@example.test"}:
         samples=[dict(id=91001+i,timestamp=(datetime.now(timezone.utc)-timedelta(days=i)).isoformat(),
-                 grade=dict(label=grade,confidence=.88),disease=dict(name="Healthy",isHealthy=True,confidence=.91),
-                 details={},thumbnail="/assets/logo.png",notes="Synthetic evaluation sample "+str(i+1)) for i,grade in enumerate(["Grade A","Grade B","Grade C","Grade A"])]
+                 grade={"label":grade,"confidence":.88,"class":grade.lower().replace(" ","-")},disease=dict(name="Healthy",isHealthy=True,confidence=.91),
+                 details=dict(size="Not measured",colorUniformity="Not measured",
+                              surfaceCondition="Not assessed", modelUsed="Synthetic example"),
+                 thumbnail="/assets/logo.png",notes="Synthetic evaluation sample "+str(i+1)) for i,grade in enumerate(["Grade A","Grade B","Grade C","Grade A"])]
         response.set_data(response.get_data(as_text=True)+"\nif(pitayaStorage.getItem('pg_scans')===null)pitayaStorage.setItem('pg_scans',"+json.dumps(json.dumps(samples))+");")
     return response
 
