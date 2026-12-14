@@ -54,7 +54,7 @@ for folder in ['js','css','assets','model/health','model/disease']:
 for f in ['ort.min.js','ort-wasm-simd-threaded.mjs','ort-wasm-simd-threaded.wasm','onnxruntime-LICENSE','manifest.webmanifest','assets/logo.png','disease-lab.html','model/health/evaluation.json','model/disease/evaluation.json','model/health/classifier.onnx','model/disease/classifier.onnx']:
  shutil.copyfile(web/f,app/f)
 for f in (web/'css').glob('*.css'):shutil.copy(f,app/'css')
-shutil.copyfile('scripts/hosted-browser.js',app/'js/hosted-browser.js')
+(app/'js/hosted-browser.js').write_bytes(Path('scripts/hosted-browser.js').read_text(encoding='utf-8-sig').encode('utf8'))
 for f in (web/'js').glob('*.js'):
  s=f.read_text(encoding='utf-8-sig')
  if f.name!='cloud-sync.js':s=s.replace('localStorage.', 'pitayaStorage.')

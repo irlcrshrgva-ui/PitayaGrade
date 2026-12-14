@@ -6,6 +6,8 @@ Open the [hosted scanner](https://pitayagrade-field-guide.irlcrshrgva.chatgpt.si
 
 The portal uses [a restricted audit reader](accounts/cloud-review.sql) and [account lifecycle migration](accounts/cloud-invitations.sql) after the base schema. Authorized reviewers can search up to 100 matches, including verified accounts, new sign-ins, recovery requests, password changes, invitations and cloud scan changes. Only an operator can assign a verified user UUID in the private reviewer table. No role is inferred from editable account metadata. Read status is local to the browser.
 
+See the [feature evidence and evaluator scope guide](accounts/RELEASE-COVERAGE.md) for test coverage, remaining public checks and platform applicability.
+
 ### Requirements and module guide
 
 Use Android 7 (API 24) or higher for installation and a current Android System WebView for inference. The tested Android 15 emulator with WebView 124 graded an imported photo. WebView 83 on Android 11 failed model loading. Plan for 1 GB free including the 229.5 MB APK, installed files and initial records. A camera is optional for imported photos. Web clients need JavaScript, WebAssembly, browser storage and network access for initial model loading. Cloud sync and email require connectivity.
