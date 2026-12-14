@@ -4,7 +4,7 @@
 
 College of Information Technology · Bachelor of Science in Information Technology · AY 2025–2026
 
-| Member | Proposed role | Responsibilities |
+| Member | Role | Responsibilities |
 | --- | --- | --- |
 | Irl Crishreg Pena | Web and cloud services | Maintain the account portal, Supabase integration, notifications and activity logs. |
 | Daniel Castrodes III | Android and device testing | Maintain the mobile scanner, camera controls and offline records. Test installation and report exports. |
