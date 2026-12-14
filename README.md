@@ -374,3 +374,9 @@ settings under `pg_settings`. There is no active backend, authentication service
 or user-role system. The SQLite service in the Flutter prototype is separate.
 
 The capstone manuscript is available in `PitayaGrade_Capstone_Paper.md`. It describes the proposed system and should be revised whenever the implemented architecture or measured results change.
+
+## Private configuration
+
+Use [.env.example](.env.example) as a list of settings for the [account gateway](accounts/README.md), invitation function and Android build. Supply values separately to each process through its environment or a secret manager. The template does not load itself. Keep real settings, signing files and evaluator logins outside the repository, web root and review archive.
+
+The browser and Android clients use a Supabase publishable key. Row-level policies restrict account data. The invitation function reads its privileged key only in the server runtime. Never replace the client key with a privileged key.
