@@ -49,3 +49,9 @@ python accounts/check_smtp.py ../gateway-mail
 The test uses a disposable database, a temporary certificate authority and a loopback-only SMTP server with implicit TLS. It requires authentication, checks the inline logo and instructions, then consumes the received codes. Only redacted HTML is saved. No external recipients are contacted. The test does not configure Supabase Auth.
 
 For a real implicit TLS provider, PG_SMTP_PORT defaults to 465. Leave PG_SMTP_CA unset to use normal certificate verification. Only specify a PEM file for a trusted private certificate authority. Never put sender credentials in this repository.
+
+### Session events
+
+After cloud-invitations.sql apply [cloud-session-end.sql](cloud-session-end.sql). The private trigger records an account ID, time and generic session end whenever Auth removes a session. This can follow logout, revocation or cleanup. The audit does not infer which occurred or retain tokens, session identifiers or IP addresses. Audit write failure raises a database warning without blocking sign-out.
+
+After a verified reviewer is configured, run [test-session-end.sql](test-session-end.sql) as the database operator in an isolated transaction. It creates a disposable test account and session, checks a single audit record, checks access and redaction, and rolls back. It does not end an existing session. See [Supabase session lifecycle](https://supabase.com/docs/guides/auth/sessions).
