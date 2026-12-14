@@ -22,7 +22,8 @@ window.addEventListener('load',async()=>{
  if(form&&!pgContext){
   form.hidden=true;
   const a=document.createElement('a');a.href='../site/cloud.html';a.className='btn btn-primary';a.textContent='Sign in for cloud sync';
-  form.before(a);
+  // Guest sessions must start at the account portal. Prevent CloudSync.init from restoring the native form.
+  form.replaceWith(a);
   document.getElementById('cloud-status').textContent='Guest scans stay in this browser. Sign in before scanning to save to your cloud account.';
  }
 });
