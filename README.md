@@ -2,13 +2,13 @@
 
 ## Development team
 
-College of Information Technology · Bachelor of Science in Information Technology · AY 2025–2026
+Davao del Norte State College · College of Information Technology · Bachelor of Science in Information Technology · AY 2025–2026
 
 | Member | Role | Responsibilities |
 | --- | --- | --- |
-| Irl Crishreg Pena | Web and cloud services | Maintain the account portal, Supabase integration, notifications and activity logs. |
-| Daniel Castrodes III | Android and device testing | Maintain the mobile scanner, camera controls and offline records. Test installation and report exports. |
-| Takashi Tsukagoshi | Model evaluation and documentation | Review grading results, document model limitations and maintain the user manual and demonstration. |
+| Daniel Castrodes III | Project Manager | Coordinate the project schedule, assign tasks and track testing and release milestones. |
+| Irl Crishreg Peña | Programmer | Develop the web and Android apps, connect cloud services and test the grading workflow. |
+| Takashi Tsukagoshi | Documentarian | Maintain the manuscript and user manual, record test results and prepare the demonstration. |
 
 ## Capstone evaluation branch · 14 December 2026
 
