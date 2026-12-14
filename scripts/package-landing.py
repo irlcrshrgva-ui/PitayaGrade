@@ -27,6 +27,8 @@ for f in Path('site').iterdir():
  if f.suffix not in ['.css','.html','.js']:continue
  s=f.read_text(encoding='utf-8-sig')
  if f.suffix=='.html':
+  if 'rel="icon"' not in s:
+   s=s.replace('<head>','<head><link rel="icon" href="../assets/logo.png">',1)
   s=re.sub('href="(../reset.html|../)"','href="cloud.html"',s).replace('Open latest web app','Sign in').replace('Open web app','Sign in').replace('Try the web app','View cloud scans')
  if f.name=='index.html':
   s=re.sub('<a class="button primary" data-apk-link .*?</a>','<a class="button primary" href="cloud.html#register">Create account</a> <a class="button secondary" href="#guide">Watch demo</a>',s,count=1)
@@ -61,6 +63,7 @@ for f in (web/'js').glob('*.js'):
 s=(web/'index.html').read_text(encoding='utf-8-sig').replace('<body>','<body><script src="js/hosted-browser.js"></script>')
 s=s.replace('<button class="header-btn" id="notificationsBtn"','<a href="../site/cloud.html" style="font-size:13px;color:var(--color-primary);font-weight:700">Account</a><button class="header-btn" id="notificationsBtn"')
 s=s.replace('https://irlcrshrgva-ui.github.io/PitayaGrade/site/','../site/').replace('href="../site/"','href="../site/index.html"')
+s=s.replace('<head>','<head><link rel="icon" href="../assets/logo.png">',1)
 (app/'index.html').write_text(s,encoding='utf8')
 home=out/'site/index.html'
 home.write_text(home.read_text(encoding='utf8').replace('<a class="button secondary" href="#guide">','<a class="button secondary" href="../app/index.html">Open scanner</a> <a class="button secondary" href="#guide">').replace('Narrated walkthrough · 4 min 48 sec','Recorded walkthrough').replace('The online portal displays synced records from the pilot.','The account portal shows your synced scans. Sign in before opening the scanner to sync your records. Guest scans stay in this browser.'),encoding='utf8')
