@@ -11,7 +11,7 @@ const bearer = 'Bearer ' + 'x'.repeat(60);
 function isolated(opts) {
   let handler;
   const calls = [];
-  const env = {SUPABASE_URL:'https://example.invalid', SUPABASE_ANON_KEY:'public-fixture',
+  const env = {PITAYAGRADE_CUSTOM_DOMAIN:opts.active===false?"disabled":undefined,SUPABASE_URL:'https://example.invalid', SUPABASE_ANON_KEY:'public-fixture',
     SUPABASE_SERVICE_ROLE_KEY:opts.noKey ? undefined : 'private-fixture'};
   const fetch = async (url, init) => {
     const u = new URL(url);
@@ -56,3 +56,27 @@ for (const [name,opts,status,count] of [
     }
   }
 });
+
+for(const [label,active,from,ok] of [
+  ['legacy host',true,origin,true],
+  ['disabled domain',false,'https://pitayagrade.site',false],
+  ['verified domain',true,'https://pitayagrade.site',true],
+  ['unlisted subdomain',true,'https://www.pitayagrade.site',false],
+  ['insecure HTTP',true,'http://pitayagrade.site',false],
+  ['lookalike',true,'https://pitayagrade.site.example.test',false],
+  ['opaque origin',true,'null',false],
+]) test('Domain rollout / '+label,async()=>{
+ const {handler,calls}=isolated({active});
+ for(const method of ['OPTIONS','POST']){
+  const response=await handler(new Request('https://example.invalid/',{
+   method, headers:{Origin:from,Authorization:bearer},
+   body: method==='POST'?JSON.stringify({email:'user@example.test'}):undefined
+  }));
+  assert.equal(response.status,ok?(method==='POST'?200:204):403);
+  assert.equal(response.headers.get('vary'),'Origin');
+  assert.equal(response.headers.get('access-control-allow-origin'),ok?from:null);
+ }
+ assert.equal(calls.length,ok?3:0);
+ if(ok) assert.equal(calls[2].u.searchParams.get('redirect_to'),from+'/site/cloud.html');
+});
+

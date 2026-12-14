@@ -1,8 +1,18 @@
 // Only an authenticated PitayaGrade reviewer may request an invitation.
-const origin = 'https://pitayagrade-field-guide.irlcrshrgva.chatgpt.site';
+const primary = 'https://pitayagrade-field-guide.irlcrshrgva.chatgpt.site';
 const base = Deno.env.get('SUPABASE_URL')!;
 const api = Deno.env.get('SUPABASE_ANON_KEY')!;
-const cors = {
+// Set PITAYAGRADE_CUSTOM_DOMAIN to disabled to pause the verified custom origin.
+const custom = 'https://pitayagrade.site';
+Deno.serve(async (req:Request)=>{
+ const requested = req.headers.get('origin');
+ const active = Deno.env.get('PITAYAGRADE_CUSTOM_DOMAIN') !== 'disabled';
+ if(requested !== null && requested !== primary && !(active && requested === custom)){
+   return new Response(null,{status:403,headers:{'Vary':'Origin','Cache-Control':'no-store'}});
+ }
+ const origin = requested === custom ? custom : primary;
+ const cors = {
+ 'Vary':'Origin',
  'Access-Control-Allow-Origin': origin,
  'Access-Control-Allow-Headers': 'authorization, apikey, content-type, x-client-info',
  'Access-Control-Allow-Methods': 'POST, OPTIONS',
@@ -11,7 +21,6 @@ const cors = {
 function reply(status:number,message:string){
  return Response.json({message},{status,headers:cors});
 }
-Deno.serve(async (req:Request)=>{
  if(req.method==='OPTIONS')return new Response(null,{headers:cors,status:204});
  if(req.method!=='POST')return reply(405,'Use POST.');
  const auth=req.headers.get('authorization')||'';
@@ -37,3 +46,4 @@ Deno.serve(async (req:Request)=>{
   return reply(502,'Invitation failed. Check the configured email sender and recipient restrictions.');
  }catch{return reply(503,'Invitation service unavailable. Please retry later.')}
 });
+
