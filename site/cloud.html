@@ -34,7 +34,7 @@ const invited=callback.get('type')==='invite';
 let recovery=invited||callback.get('type')==='recovery'?callback.get('access_token'):'';
 if(callback.has('access_token')||callback.has('error'))history.replaceState(null,'',location.pathname);
 let token='',timer,owner='',busy=false;
-const redirect=encodeURIComponent(location.origin+location.pathname);
+const redirect=encodeURIComponent(new URL('cloud.html',location.href).href);
 const sessionKey='pg-web-session';
 if(callback.get('error'))$('feedback').textContent='This email link failed or expired. Request another link.';
 $('inviteForm').onsubmit=async e=>{
@@ -131,12 +131,40 @@ async function refresh(){
  if(!feed.ok)throw Error('Could not load activity.');
  const items=await feed.json();if(start!==token)return;
  const key='pitaya:read:'+owner;
+ const overrides=key+':exceptions';
  function draw(){
- const seen=Number(localStorage.getItem(key)||0);
- $('mark').textContent='Mark all read ('+items.filter(i=>i.id>seen).length+' unread)';
- $('events').replaceChildren(...items.map(i=>{const li=document.createElement('li');li.textContent=(i.id>seen?'New · ':'')+i.kind+' #'+i.record_id+' '+i.action+' · '+new Date(i.created_at).toLocaleString();return li;}));
+   if(start!==token)return;
+   const watermark=Number(localStorage.getItem(key)||0);
+   const exceptions=new Set(JSON.parse(localStorage.getItem(overrides)||'[]'));
+   const unread=i=>(i.id>watermark)!==exceptions.has(String(i.id));
+   $('mark').textContent='Mark all read ('+items.filter(unread).length+' unread)';
+   $('mark').disabled=!items.some(unread);
+   $('events').replaceChildren(...items.map(i=>{
+     const li=document.createElement('li'),button=document.createElement('button');
+     li.style.overflowWrap='anywhere';
+     li.textContent=(unread(i)?'New · ':'')+i.kind+' #'+i.record_id+' '+i.action+' · '+new Date(i.created_at).toLocaleString();
+     button.type='button';
+     button.className='button secondary';
+     button.style.cssText='display:block;margin:8px 0 16px;min-height:44px';
+     button.textContent=unread(i)?'Mark read':'Mark unread';
+     button.onclick=()=>{
+       if(start!==token)return;
+       const id=String(i.id);
+       if(exceptions.has(id))exceptions.delete(id);else exceptions.add(id);
+       localStorage.setItem(overrides,JSON.stringify([...exceptions].slice(-100)));
+       draw();
+     };
+     li.append(button);
+     return li;
+   }));
  }
- $('mark').onclick=()=>{localStorage.setItem(key,items[0]?.id||0);draw()};draw();
+ $('mark').onclick=()=>{
+   if(start!==token)return;
+   localStorage.setItem(key,Math.max(Number(localStorage.getItem(key)||0),Number(items[0]?.id||0)));
+   localStorage.removeItem(overrides);
+   draw();
+ };
+ draw();
  }catch(err){if(start===token)$('feedback').textContent=err.message}finally{busy=false}
 }
 $('credentials').onsubmit=async e=>{
