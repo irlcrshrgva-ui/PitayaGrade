@@ -15,7 +15,7 @@ function app() {
   const context = { console, Date, URL, performance, setTimeout, clearTimeout, Event,
     localStorage: { getItem: key => data.get(key) ?? null, setItem: (key, value) => data.set(key, value), removeItem: key => data.delete(key) },
     window: { dispatchEvent: event => events.push(event.type), open: () => null },
-    document: { getElementById: element },
+    document: { getElementById: element, querySelector: () => null },
     ToastManager: { show: message => messages.push(message) },
     PitayaApp: { settings: { offlineMode: false } },
     confirm: () => true,
@@ -130,7 +130,7 @@ test('magenta appearance cannot produce a grade when model inference is missing 
   assert.equal(a.ScanStore.getScans().length, 0);
 });
 
-test('history treats saved fields as text and never renders stored recommendation markup', () => {
+test('history treats saved fields as text and never renders stored recommendation markup', async () => {
   const a = app();
   const record = scan();
   record.disease.name = '<img src=x onerror=alert(1)>';
@@ -141,7 +141,7 @@ test('history treats saved fields as text and never renders stored recommendatio
   record.recommendations = [{text: '<b>advice</b>', type: 'red" onclick="bad', icon: '<svg onload="bad"></svg>'}];
   record.notes = 'Keep <my> notes';
   record.details.processingTime = '<img src=x onerror=alert(1)>';
-  a.ScanStore.saveScans([record]);
+  await a.ScanStore.saveScans([record]);
   const before = a.data.get('pg_scans');
   a.HistoryManager.refresh();
   a.HistoryManager.showDetail(record.id);
@@ -156,10 +156,10 @@ test('history treats saved fields as text and never renders stored recommendatio
   assert.match(a.element('modalBody').innerHTML, /Keep &lt;my&gt; notes/);
   assert.equal(a.data.get('pg_scans'), before);
 });
-test('malformed storage cannot crash reads or be overwritten during an edit', () => {
+test('malformed storage cannot crash reads or be overwritten during an edit', async () => {
   const a = app(); a.data.set('pg_scans', '{broken');
   assert.equal(a.ScanStore.getScans().length, 0);
-  assert.throws(() => a.ScanStore.updateNotes(1, 'test'), /preserved/);
+  await assert.rejects(() => a.ScanStore.updateNotes(1, 'test'), /preserved/);
   assert.equal(a.data.get('pg_scans'), '{broken');
 });
 test('invalid rows are skipped for display but preserved on attempted mutation', () => {
@@ -168,21 +168,21 @@ test('invalid rows are skipped for display but preserved on attempted mutation',
   assert.throws(() => a.ScanStore.getScans(true), /preserved/);
   assert.equal(a.data.get('pg_scans'), raw);
 });
-test('notes persist, participate in search, and notify related views', () => {
-  const a = app(); a.ScanStore.saveScans([scan()]);
-  a.ScanStore.updateNotes(1, 'North plot, inspect tomorrow');
+test('notes persist, participate in search, and notify related views', async () => {
+  const a = app(); await a.ScanStore.saveScans([scan()]);
+  await a.ScanStore.updateNotes(1, 'North plot, inspect tomorrow');
   a.HistoryManager.searchQuery = 'north plot';
   assert.equal(a.HistoryManager._getFilteredScans().length, 1);
   assert.equal(a.ScanStore.getScans()[0].notes, 'North plot, inspect tomorrow');
   assert.equal(a.events.length, 2);
-  assert.throws(() => a.ScanStore.updateNotes(1, 'a'.repeat(2001)), /2,000/);
+  await assert.rejects(() => a.ScanStore.updateNotes(1, 'a'.repeat(2001)), /2,000/);
 });
 test('human field validation is explicit, constrained, timestamped and exportable', async () => {
-  const a = app(); a.ScanStore.saveScans([scan()]);
-  assert.throws(() => a.ScanStore.updateReview(1, {
+  const a = app(); await a.ScanStore.saveScans([scan()]);
+  await assert.rejects(() => a.ScanStore.updateReview(1, {
     verdict: 'correct', actualObject: 'dragon-fruit', actualGrade: 'Grade A', reviewer: '', notes: ''
   }), /Reviewer is required/);
-  const review = a.ScanStore.updateReview(1, {
+  const review = await a.ScanStore.updateReview(1, {
     verdict: 'incorrect', actualObject: 'not-dragon-fruit', actualGrade: 'Grade B',
     reviewer: 'Tester 01', notes: 'Person in frame'
   });
@@ -194,21 +194,21 @@ test('human field validation is explicit, constrained, timestamped and exportabl
   assert.equal(a.events.length, 2);
 
   let exported;
-  nativeReports(a, { saveCsv: async options => { exported = options.data; return { cancelled: false }; } });
+  await nativeReports(a, { saveCsv: async options => { exported = options.data; return { cancelled: false }; } });
   const record = a.ScanStore.getScans()[0];
   record.review = review;
-  a.ScanStore.saveScans([record]);
+  await a.ScanStore.saveScans([record]);
   await a.ReportsManager.exportCSV();
   assert.match(exported, /Human Verdict.*Actual Object.*Observed Grade.*Reviewer/s);
   assert.match(exported, /"incorrect","not-dragon-fruit","Not Applicable","Tester 01"/);
 });
-test('rejection feedback is validated and kept separate from graded scan analytics', () => {
+test('rejection feedback is validated and kept separate from graded scan analytics', async () => {
   const a = app();
   const rejected = a.Scanner._buildRejectionResult(['No green scale tips detected']);
-  assert.throws(() => a.ScanStore.saveRejectionFeedback(rejected, {
+  await assert.rejects(() => a.ScanStore.saveRejectionFeedback(rejected, {
     actualObject: '', reviewer: '', notes: '', model: 'YOLOv8-Nano', threshold: 65
   }), /actual object.*reviewer/i);
-  const saved = a.ScanStore.saveRejectionFeedback(rejected, {
+  const saved = await a.ScanStore.saveRejectionFeedback(rejected, {
     actualObject: 'not-dragon-fruit', reviewer: 'Tester 02', notes: 'Face in frame',
     model: 'YOLOv8-Nano', threshold: 65
   }, 'data:image/jpeg;base64,test');
@@ -221,37 +221,37 @@ test('rejection feedback is validated and kept separate from graded scan analyti
 test('rejection testing feedback exports as its own CSV and clear removes both stores', async () => {
   const a = app(); let exported;
   const rejected = a.Scanner._buildRejectionResult(['Threshold not met']);
-  a.ScanStore.saveRejectionFeedback(rejected, {
+  await a.ScanStore.saveRejectionFeedback(rejected, {
     actualObject: 'dragon-fruit', skinColor: 'yellow', reviewer: 'Tester 03', notes: 'False rejection',
     model: 'YOLOv8-Nano', threshold: 70
   });
-  nativeReports(a, { saveCsv: async options => { exported = options; return { cancelled: false }; } });
+  await nativeReports(a, { saveCsv: async options => { exported = options; return { cancelled: false }; } });
   await a.ReportsManager.exportRejectionCSV();
   assert.match(exported.filename, /^PitayaGrade_Rejection_Testing_/);
   assert.match(exported.data, /Actual Object.*Detection Reasons.*Reviewer/s);
   assert.match(exported.data, /"dragon-fruit".*"False rejection"/s);
   assert.match(exported.data, /Testing Notes,Observed Skin Color/);
   assert.match(exported.data, /"False rejection","yellow"/);
-  a.ScanStore.clear();
+  await a.ScanStore.clear();
   assert.equal(a.ScanStore.getScans().length, 0);
   assert.equal(a.ScanStore.getRejections().length, 0);
 });
 
-test('yellow-fruit feedback preserves legacy rows and cannot introduce invalid varieties or grades', () => {
+test('yellow-fruit feedback preserves legacy rows and cannot introduce invalid varieties or grades', async () => {
   const a = app();
   const rejected = a.Scanner._buildRejectionResult(['Threshold not met']);
   const values = { actualObject: 'dragon-fruit', skinColor: 'yellow', reviewer: 'Tester',
     notes: '', model: 'YOLOv8-Nano', threshold: 50 };
-  const yellow = a.ScanStore.saveRejectionFeedback(rejected, values);
+  const yellow = await a.ScanStore.saveRejectionFeedback(rejected, values);
   assert.equal(yellow.skinColor, 'yellow');
   assert.equal(a.ScanStore.getScans().length, 0);
   const previous = a.data.get('pg_rejections');
-  assert.throws(() => a.ScanStore.saveRejectionFeedback(rejected, { ...values, skinColor: 'lemon' }));
+  await assert.rejects(() => a.ScanStore.saveRejectionFeedback(rejected, { ...values, skinColor: 'lemon' }));
   assert.equal(a.data.get('pg_rejections'), previous);
   const legacy = { ...yellow }; delete legacy.skinColor;
   a.data.set('pg_rejections', JSON.stringify([legacy]));
   assert.equal(a.ScanStore.getRejections(true).length, 1);
-  const negative = a.ScanStore.saveRejectionFeedback(rejected, { ...values, actualObject: 'not-dragon-fruit' });
+  const negative = await a.ScanStore.saveRejectionFeedback(rejected, { ...values, actualObject: 'not-dragon-fruit' });
   assert.equal(negative.skinColor, '');
   assert.equal(a.ScanStore.validRejection({ ...negative, skinColor: 'yellow' }), false);
 });
@@ -269,16 +269,16 @@ test('rejected-scan interface records an explicitly selected yellow skin color',
   assert.equal(a.ScanStore.getRejections(true)[0].skinColor, 'yellow');
   assert.equal(a.ScanStore.getScans().length, 0);
 });
-test('quota failure preserves records and does not broadcast success', () => {
+test('quota failure preserves records and does not broadcast success', async () => {
   const a = app(); a.data.set('pg_scans', JSON.stringify([scan()]));
   a.localStorage.setItem = () => { throw new Error('QuotaExceededError'); };
-  assert.throws(() => a.ScanStore.updateNotes(1, 'unsaved'), /Quota/);
+  await assert.rejects(() => a.ScanStore.updateNotes(1, 'unsaved'), /Quota/);
   assert.equal(a.ScanStore.getScans()[0].notes, '');
   assert.equal(a.events.length, 0);
 });
-test('report date range includes the full last local day and excludes the next', () => {
+test('report date range includes the full last local day and excludes the next', async () => {
   const a = app(); a.element('reportFrom').value = a.element('reportTo').value = '2026-09-14';
-  a.ScanStore.saveScans([scan(1, new Date(2026, 8, 14, 23, 59, 59, 999).toISOString()), scan(2, new Date(2026, 8, 15).toISOString())]);
+  await a.ScanStore.saveScans([scan(1, new Date(2026, 8, 14, 23, 59, 59, 999).toISOString()), scan(2, new Date(2026, 8, 15).toISOString())]);
   assert.equal(a.ReportsManager._getFilteredScans().length, 1);
   assert.equal(a.ReportsManager._getFilteredScans()[0].id, 1);
 });
@@ -299,21 +299,21 @@ test('blocked print is reported without a crash', () => {
   const a = app(); a.ReportsManager.printReport();
   assert.match(a.messages[0], /Printing is unavailable/);
 });
-test('report notes render as text, not executable markup', () => {
+test('report notes render as text, not executable markup', async () => {
   const a = app(); a.element('reportFrom').value = a.element('reportTo').value = a.ScanStore.localDate();
   const record = scan(); record.notes = '<img src=x onerror=alert(1)>';
   record.details.modelUsed = 'YOLOv8-Nano ONNX + HSV image heuristics';
-  a.ScanStore.saveScans([record]); a.ReportsManager.generateReport();
+  await a.ScanStore.saveScans([record]); a.ReportsManager.generateReport();
   assert.match(a.element('reportPreviewArea').innerHTML, /&lt;img/);
   assert.match(a.element('reportPreviewArea').innerHTML, /YOLOv8-Nano ONNX \+ HSV image heuristics/);
   assert.ok(!a.element('reportPreviewArea').innerHTML.includes('<img src=x'));
 });
-test('report disease names and size fields cannot introduce markup', () => {
+test('report disease names and size fields cannot introduce markup', async () => {
   const a = app(); a.element('reportFrom').value = a.element('reportTo').value = a.ScanStore.localDate();
   const record = scan();
   record.disease = {name: '<img src=x onerror=alert(1)>', confidence: .8, isHealthy: false};
   record.details.size = '<script>bad()</script>';
-  a.ScanStore.saveScans([record]); a.ReportsManager.generateReport();
+  await a.ScanStore.saveScans([record]); a.ReportsManager.generateReport();
   const html = a.element('reportPreviewArea').innerHTML;
   assert.ok(!html.includes('<img src=x'));
   assert.ok(!html.includes('<script>'));
@@ -470,19 +470,19 @@ test('photo failure always releases processing state', async () => {
   assert.match(a.messages[0], /Analysis failed/);
 });
 
-function nativeReports(a, plugin) {
+async function nativeReports(a, plugin) {
   a.window.Capacitor = { isNativePlatform: () => true, getPlatform: () => 'android',
     isPluginAvailable: name => name === 'ReportExport', registerPlugin: () => plugin };
   a.element('reportFrom').value = a.element('reportTo').value = a.ScanStore.localDate();
   const record = scan(); record.notes = '=SUM(1,2)\nPreserve this note';
   record.details.processingMode = 'Local (ONNX / image analysis)';
   record.details.modelUsed = 'YOLOv8-Nano ONNX + HSV image heuristics';
-  a.ScanStore.saveScans([record]);
+  await a.ScanStore.saveScans([record]);
 }
 
 test('Android CSV uses the save dialog and preserves CSV escaping', async () => {
   const a = app(); let saved;
-  nativeReports(a, { saveCsv: async options => { saved = options; return { cancelled: false }; } });
+  await nativeReports(a, { saveCsv: async options => { saved = options; return { cancelled: false }; } });
   const original = a.data.get('pg_scans');
   await a.ReportsManager.exportCSV();
   assert.match(saved.filename, /^PitayaGrade_Report_\d{4}-\d{2}-\d{2}\.csv$/);
@@ -497,7 +497,7 @@ test('Android CSV uses the save dialog and preserves CSV escaping', async () => 
 
 test('plain-script Android bridge uses its injected plugin without an npm JS bundle', async () => {
   const a = app(); let called = false;
-  nativeReports(a, {});
+  await nativeReports(a, {});
   delete a.window.Capacitor.registerPlugin;
   a.window.Capacitor.Plugins = { ReportExport: { saveCsv: async () => {
     called = true; return { cancelled: false };
@@ -508,10 +508,10 @@ test('plain-script Android bridge uses its injected plugin without an npm JS bun
 
 test('Android cancellation is quiet and failed exports can be retried', async () => {
   const a = app();
-  nativeReports(a, { saveCsv: async () => ({ cancelled: true }) });
+  await nativeReports(a, { saveCsv: async () => ({ cancelled: true }) });
   await a.ReportsManager.exportCSV();
   assert.equal(a.messages.length, 0);
-  nativeReports(a, { saveCsv: async () => { throw new Error('disk full'); } });
+  await nativeReports(a, { saveCsv: async () => { throw new Error('disk full'); } });
   await a.ReportsManager.exportCSV();
   assert.match(a.messages.at(-1), /could not be exported/);
   assert.equal(a.ReportsManager.exporting, false);
@@ -520,7 +520,7 @@ test('Android cancellation is quiet and failed exports can be retried', async ()
 
 test('repeated export taps open only one Android destination picker', async () => {
   const a = app(); let calls = 0, finish;
-  nativeReports(a, { saveCsv: () => { calls++; return new Promise(resolve => { finish = resolve; }); } });
+  await nativeReports(a, { saveCsv: () => { calls++; return new Promise(resolve => { finish = resolve; }); } });
   const first = a.ReportsManager.exportCSV();
   await a.ReportsManager.exportCSV();
   assert.equal(calls, 1);
@@ -531,7 +531,7 @@ test('repeated export taps open only one Android destination picker', async () =
 
 test('Android print receives the report only and does not claim job completion', async () => {
   const a = app(); let printed;
-  nativeReports(a, { printHtml: async options => { printed = options.html; } });
+  await nativeReports(a, { printHtml: async options => { printed = options.html; } });
   a.element('printableReport').innerHTML = '<h2>Test report</h2>';
   a.window.open = () => { throw new Error('Android must not open a browser popup'); };
   await a.ReportsManager.printReport();
@@ -541,7 +541,7 @@ test('Android print receives the report only and does not claim job completion',
 
 test('missing native plugin and print failures produce actionable messages', async () => {
   const a = app();
-  nativeReports(a, { printHtml: async () => { throw new Error('no print service'); } });
+  await nativeReports(a, { printHtml: async () => { throw new Error('no print service'); } });
   await a.ReportsManager.printReport();
   assert.match(a.messages.at(-1), /Printing is unavailable/);
   a.window.Capacitor.isPluginAvailable = () => false;

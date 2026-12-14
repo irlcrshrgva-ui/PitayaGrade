@@ -23,6 +23,23 @@ Use Android 7 (API 24) or higher for installation and a current Android System W
 | Local evaluation gateway | Local administrator and user | Exercise temporary passwords, forced changes, verification and recovery in isolation. See [gateway instructions](accounts/README.md). |
 | Dataset review and training | Research team | Review labels, resolve disagreements and evaluate model candidates using the research tools below. |
 
+### Reproduce the review build
+
+Use a fresh checkout of this branch with Node 24, npm 11 and Python 3.11. Run these commands from the repository root in PowerShell. The account tests use temporary databases. The web suite checks the retained model evaluations, storage failures, reports, marketing pages and Android build configuration as well as the scanner. Keep the tracked research and training evidence folders available for those checks.
+
+```powershell
+npm ci
+npm run build
+npm test
+python -m venv .venv
+.venv/Scripts/python.exe -m pip install -r accounts/requirements.txt
+Push-Location accounts
+../.venv/Scripts/python.exe -m unittest -v
+Pop-Location
+```
+
+For the signed Android package use the Android development section below. The checked-in application code has no signing key. For public deployment follow the cloud setup in [accounts](accounts/README.md) and [email configuration](supabase/templates/README.md). A local test pass does not prove inbox delivery.
+
 ### Hosted invitations
 
 1. Apply the SQL in accounts/cloud-schema.sql, accounts/cloud-review.sql, accounts/cloud-invitations.sql and accounts/cloud-reminders.sql in order on a new Supabase project. The live project already has these migrations. Never put privileged credentials in the browser.
@@ -49,7 +66,7 @@ The full administrator and grower walkthrough runs on the [Flask account gateway
 
 The 1.0.6 pilot installs separately from the stable 1.0.4 download. Android 15 with WebView 124 passed a photo grading and restart check. WebView 83 failed to parse the model runtime. Update WebView before evaluation. The pilot is a debug build for supervised testing. A physical camera, cloud round trip and public release remain to be validated.
 
-To package the static site, run `python scripts/package-landing.py DELIVERY SCREENSHOTS OUTPUT` with an empty output folder. Supply PitayaGrade_UserManual.pdf and PitayaGrade_DemoVideo.mp4 in DELIVERY and the numbered 06, 09 and 10 PNG captures in SCREENSHOTS. For this release include capstone-release.json in DELIVERY to override the legacy download. Confirm its downloadUrl, bytes and sha256 match the signed file. Publish only the output directory. Keep evaluator credentials and database files private.
+To package the static site, run `python scripts/package-landing.py DELIVERY SCREENSHOTS OUTPUT` with an empty output folder. Supply PitayaGrade_UserManual.pdf, PitayaGrade_DemoVideo.mp4 and Captions.vtt in DELIVERY and the numbered 06, 09 and 10 PNG captures in SCREENSHOTS. For this release include capstone-release.json in DELIVERY to override the legacy download. Confirm its downloadUrl, bytes and sha256 match the signed file. Publish only the output directory. Keep evaluator credentials and database files private.
 
 PitayaGrade is a capstone project for AI-assisted pre-harvest quality grading and disease detection of dragon fruit. The Android application is built with Capacitor and runs its bundled ONNX model through ONNX Runtime Web.
 
