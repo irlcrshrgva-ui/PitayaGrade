@@ -1,5 +1,15 @@
 # PitayaGrade
 
+## Development team
+
+College of Information Technology · Bachelor of Science in Information Technology · AY 2025–2026
+
+| Member | Proposed role | Responsibilities |
+| --- | --- | --- |
+| Irl Crishreg Pena | Web and cloud services | Maintain the account portal, Supabase integration, notifications and activity logs. |
+| Daniel Castrodes III | Android and device testing | Maintain the mobile scanner, camera controls and offline records. Test installation and report exports. |
+| Takashi Tsukagoshi | Model evaluation and documentation | Review grading results, document model limitations and maintain the user manual and demonstration. |
+
 ## Capstone evaluation branch · 14 December 2026
 
 Open the [hosted scanner](https://pitayagrade-field-guide.irlcrshrgva.chatgpt.site/app/index.html) for a browser-only guest assessment. For shared records, first sign in at the [cloud portal](https://pitayagrade-field-guide.irlcrshrgva.chatgpt.site/site/cloud.html) and select **Open my dashboard** in the same tab. Guest history remains on the original browser. Use separate profiles on shared computers. The first scan downloads model weights from the public project and checks their SHA-256 hashes. Keep the browser online during setup.
