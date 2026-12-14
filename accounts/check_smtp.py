@@ -94,6 +94,48 @@ def run(folder):
             action(user,"reset",400,email=grower,code=reset,password=pw)
             action(user,"login",401,email=grower,password=pw)
             action(user,"login",email=grower,password=replacement)
+            if "--browser" in sys.argv:
+                from threading import Thread
+                from werkzeug.serving import make_server
+                from playwright.sync_api import sync_playwright
+                http=make_server("127.0.0.1",0,server.app,threaded=True)
+                worker=Thread(target=http.serve_forever,daemon=True)
+                worker.start()
+                try:
+                    with sync_playwright() as pl:
+                        browser=pl.chromium.launch(channel="chrome")
+                        page=browser.new_page(viewport={"width":430,"height":860})
+                        page.set_default_timeout(10000)
+                        page.route("https://**/*",lambda route:route.abort())
+                        page.goto(f"http://127.0.0.1:{http.server_port}/register")
+                        page.fill("input[name=email]","demo@example.test")
+                        def snap(name):
+                            page.screenshot(path=str(output/(name+".png")),full_page=True)
+                        snap("request")
+                        page.click("#submitBtn")
+                        page.wait_for_selector("input[name=code]")
+                        browser_code=receive("demo@example.test","browser-verification")
+                        assert not page.is_visible("#preview")
+                        snap("enter")
+                        pw_browser=secrets.token_urlsafe(22)
+                        page.fill("input[name=code]",browser_code)
+                        page.fill("input[name=password]",pw_browser)
+                        page.fill("input[name=confirm]",pw_browser)
+                        page.click("#submitBtn")
+                        page.get_by_text("Password saved. Sign in.",exact=True).wait_for()
+                        assert not page.locator("input[name=code]").input_value()
+                        snap("verified")
+                        page.fill("input[name=email]","demo@example.test")
+                        page.fill("input[name=password]",pw_browser)
+                        page.click("#submitBtn")
+                        page.wait_for_url(f"http://127.0.0.1:{http.server_port}/")
+                        assert page.locator("#nav-scan").count()==1
+                        print("PASS browser registration through loopback TLS mail and verified dashboard login")
+                        browser.close()
+                finally:
+                    http.shutdown()
+                    http.server_close()
+                    worker.join(5)
             assert inbox.empty()
             print("PASS gateway only. No outbound delivery or Supabase inbox verification.")
     finally:
