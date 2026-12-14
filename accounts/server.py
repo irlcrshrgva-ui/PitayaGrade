@@ -78,13 +78,28 @@ def deliver(email, purpose, code):
     }[purpose]
     msg = EmailMessage()
     msg["From"], msg["To"] = os.environ["PG_FROM"], email
-    msg["Subject"] = "PitayaGrade • " + purpose.title() + " access"
-    msg.set_content(instructions+"\n"+code)
-    msg.add_alternative(f'<div style="max-width:480px;margin:auto;font:16px sans-serif;color:#164636">'
-        f'<img src="cid:logo" width="56" alt="PitayaGrade"><h2>PitayaGrade</h2><p>{instructions}</p>'
-        f'<strong style="color:#bd185b;font-size:20px">{code}</strong></div>', subtype="html")
-    msg.get_payload()[1].add_related((WEB/"assets/logo.png").read_bytes(), maintype="image",subtype="png",cid="<logo>")
-    with smtplib.SMTP_SSL(os.environ["PG_SMTP"],465,context=ssl.create_default_context(),timeout=8) as smtp:
+    title = {"verify": "Verify your email", "reset": "Reset your password",
+             "temporary": "Set up your account"}[purpose]
+    msg["Subject"] = "PitayaGrade | " + title
+    msg.set_content("PitayaGrade - "+title+"\n"+instructions+"\n"+code)
+    msg.add_alternative(f"""<!doctype html><html lang="en"><head>
+        <meta name="viewport" content="width=device-width, initial-scale=1"></head>
+        <body style="margin:0;background:#edf2f7;color:#172540;font:16px/1.6 Arial,sans-serif">
+        <div style="max-width:510px;margin:18px auto;background:white">
+        <div style="background:#0b1324;padding:18px;color:white;font-size:21px">
+        <img src="cid:logo" width="46" height="46" style="vertical-align:middle" alt="PitayaGrade"> PitayaGrade</div>
+        <div style="padding:20px"><h1 style="font-size:24px">{title}</h1>
+        <p>{instructions}</p>
+        <div style="padding:14px;background:#fff1f6;color:#a51149;overflow-wrap:anywhere">
+        <strong style="font-size:20px">{code}</strong></div>
+        <p style="font-size:14px;color:#495875">Keep this private. If you did not request this email, ignore it.</p>
+        </div></div></body></html>""", subtype="html")
+    logo = WEB/"site/brand-small.png"
+    if not logo.is_file():
+        logo = WEB/"assets/logo.png"
+    msg.get_payload()[1].add_related(logo.read_bytes(), maintype="image",subtype="png",cid="<logo>")
+    port = int(os.environ.get("PG_SMTP_PORT", "465"))
+    with smtplib.SMTP_SSL(os.environ["PG_SMTP"],port,context=ssl.create_default_context(cafile=os.getenv("PG_SMTP_CA") or None),timeout=8) as smtp:
         smtp.login(os.environ["PG_USER"], os.environ["PG_PASS"])
         smtp.send_message(msg)
 

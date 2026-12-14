@@ -17,8 +17,8 @@ for n,label in [('06','Dashboard'),('09','Grading result'),('10','Scan history')
  f=next(images.glob(n+'-*.png'))
  shutil.copy(f,out/'assets')
  gallery+=f'<figure style="margin:0"><a href="../assets/{f.name}"><img loading="lazy" style="width:100%;border-radius:16px" src="../assets/{f.name}" alt="{label}"></a><figcaption>{label}</figcaption></figure>'
-media=f'''<section id="guide" class="section wrap"><div class="eyebrow">Narrated walkthrough · 3 min 13 sec</div><h2>From a photo to a grading report</h2>
-<p>Follow a grower and a reviewer in the local account demo with simulated email. At 2:03, see the public scanner in Edge. At 2:54, review the Android emulator results. The online portal displays synced records from the pilot.</p>
+media=f'''<section id="guide" class="section wrap"><div class="eyebrow">Narrated walkthrough · 3 min 45 sec</div><h2>From a photo to a grading report</h2>
+<p>Follow a grower and a reviewer in the local account demo with simulated email. At 2:03, inspect redacted emails received by a private local SMTP server. At 2:35, see the public scanner in Edge. At 3:26, review the Android emulator results. The online portal displays synced records from the pilot.</p>
 <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:20px;margin:2rem 0">{gallery}</div>
 <video style="width:100%;max-width:900px;display:block;margin:24px auto;border-radius:18px" controls playsinline preload="metadata" src="../PitayaGrade_DemoVideo.mp4"><track kind="captions" label="English" srclang="en" src="../Captions.vtt" default></video>
 <a class="button primary" href="../PitayaGrade_UserManual.pdf" download>Download user manual (PDF)</a>
@@ -63,7 +63,7 @@ s=s.replace('<button class="header-btn" id="notificationsBtn"','<a href="../site
 s=s.replace('https://irlcrshrgva-ui.github.io/PitayaGrade/site/','../site/').replace('href="../site/"','href="../site/index.html"')
 (app/'index.html').write_text(s,encoding='utf8')
 home=out/'site/index.html'
-home.write_text(home.read_text(encoding='utf8').replace('<a class="button secondary" href="#guide">','<a class="button secondary" href="../app/index.html">Open scanner</a> <a class="button secondary" href="#guide">').replace('Narrated walkthrough · 3 min 13 sec','Recorded walkthrough').replace('The online portal displays synced records from the pilot.','The account portal shows your synced scans. Sign in before opening the scanner to sync your records. Guest scans stay in this browser.'),encoding='utf8')
+home.write_text(home.read_text(encoding='utf8').replace('<a class="button secondary" href="#guide">','<a class="button secondary" href="../app/index.html">Open scanner</a> <a class="button secondary" href="#guide">').replace('Narrated walkthrough · 3 min 45 sec','Recorded walkthrough').replace('The online portal displays synced records from the pilot.','The account portal shows your synced scans. Sign in before opening the scanner to sync your records. Guest scans stay in this browser.'),encoding='utf8')
 if (delivery/'capstone-release.json').exists():
  import hashlib
  metadata=delivery/'capstone-release.json'

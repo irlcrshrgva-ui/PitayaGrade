@@ -36,3 +36,16 @@ The test suite uses a disposable database, Flask test clients and mocked mail tr
 Scan and rejection events report device changes without images or detailed diffs. The gateway browser queues events in account-scoped storage and retries after reconnecting. Use separate profiles on shared devices. The service enforces append-only audit records. The database operator remains privileged. Logout invalidates all gateway sessions for that account.
 
 This is a single-instance evaluation build. SMTP delivery is synchronous. Confirm live mail, device behavior, network failures, session handling and hosting before claiming acceptance. The website, registration, recovery, profile and dashboard share one origin. Use /site/ for public entry, /register for enrollment and /account for sign-in or profile. The hosted gateway does not secure standalone APKs or other copies of the static app.
+
+### Isolated mail integration test
+
+Use Python 3.11 from a dedicated environment in the repository root. Install the gateway requirements first, then run the following commands with a fresh output folder outside the repository.
+
+```powershell
+python -m pip install aiosmtpd==1.4.6 trustme
+python accounts/check_smtp.py ../gateway-mail
+```
+
+The test uses a disposable database, a temporary certificate authority and a loopback-only SMTP server with implicit TLS. It requires authentication, checks the inline logo and instructions, then consumes the received codes. Only redacted HTML is saved. No external recipients are contacted. The test does not configure Supabase Auth.
+
+For a real implicit TLS provider, PG_SMTP_PORT defaults to 465. Leave PG_SMTP_CA unset to use normal certificate verification. Only specify a PEM file for a trusted private certificate authority. Never put sender credentials in this repository.
